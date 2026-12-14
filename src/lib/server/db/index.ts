@@ -1,17 +1,13 @@
 import { dev } from '$app/environment';
 import { DB_URL_PROD, DB_URL_DEV } from '$env/static/private';
-import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { clan, factionLeader, player, schema } from './schema';
-import mysql from 'mysql2/promise';
-import { asc, count, desc, eq, or, inArray, like, sum, sql } from 'drizzle-orm';
-import { alias, type MySqlColumn } from 'drizzle-orm/mysql-core';
+import postgres from 'postgres';
+import { asc, count, desc, eq, or, inArray, ilike, sum, sql } from 'drizzle-orm';
+import { alias, type PgColumn } from 'drizzle-orm/pg-core';
 
-let drizzleDb: MySql2Database | null = null;
-
-let connection = mysql.createPool(dev ? DB_URL_DEV : DB_URL_PROD);
-drizzleDb = drizzle({ client: connection, casing: 'snake_case' });
-
-export const db = drizzleDb;
+const client = postgres(dev ? DB_URL_DEV : DB_URL_PROD);
+export const db = drizzle({ client, casing: 'snake_case' });
 
 export const getCachedRepository = async () => {
 	const result = await db
@@ -174,7 +170,7 @@ export const getClanList = async (
 	}
 
 	// Sort logic
-	const sortColumns: { [key: string]: MySqlColumn } = {
+	const sortColumns: { [key: string]: PgColumn } = {
 		commendations: clan.commendations,
 		members: clan.memberCount,
 		id: clan.id,
@@ -190,7 +186,7 @@ export const getClanList = async (
 	let itemsQuery = db.select({ count: count() }).from(clan).$dynamic();
 	if (search.length > 0) {
 		itemsQuery = itemsQuery.where(
-			or(like(clan.name, `%${search}%`), like(clan.tag, `%${search}%`)),
+			or(ilike(clan.name, `%${search}%`), ilike(clan.tag, `%${search}%`)),
 		);
 	}
 	const items = (await itemsQuery)[0].count;
@@ -211,7 +207,7 @@ export const getClanList = async (
 		.offset(itemsPerPage * (page - 1))
 		.$dynamic();
 	if (search.length > 0) {
-		query = query.where(or(like(clan.name, `%${search}%`), like(clan.tag, `%${search}%`)));
+		query = query.where(or(ilike(clan.name, `%${search}%`), ilike(clan.tag, `%${search}%`)));
 	}
 	const results = await query;
 
@@ -244,7 +240,7 @@ export const getPlayerList = async (page: number, search: string = '', sort: str
 	const itemsPerPage = 25;
 
 	// Sort logic. Key name here is shown in the url.
-	const sortColumns: { [key: string]: MySqlColumn | any } = {
+	const sortColumns: { [key: string]: PgColumn | any } = {
 		id: player.id,
 		name: player.name,
 		lastOnline: player.lastOnline,
@@ -259,7 +255,7 @@ export const getPlayerList = async (page: number, search: string = '', sort: str
 
 	let itemsQuery = db.select({ count: count() }).from(player).$dynamic();
 	if (search.length > 0) {
-		itemsQuery = itemsQuery.where(like(player.name, `%${search}%`));
+		itemsQuery = itemsQuery.where(ilike(player.name, `%${search}%`));
 	}
 
 	let query = db
@@ -280,7 +276,7 @@ export const getPlayerList = async (page: number, search: string = '', sort: str
 		.offset(itemsPerPage * (page - 1))
 		.$dynamic();
 	if (search.length > 0) {
-		query = query.where(like(player.name, `%${search}%`));
+		query = query.where(ilike(player.name, `%${search}%`));
 	}
 
 	// Execute queries
@@ -443,7 +439,7 @@ export const getPlayersFromFactionLeaders = async (search: string = '') => {
 			topEffort: sql<number>`MAX(${factionLeader.efforts})`.as('topEffort'),
 		})
 		.from(factionLeader)
-		.where(like(factionLeader.userName, `%${search}%`))
+		.where(ilike(factionLeader.userName, `%${search}%`))
 		.groupBy(factionLeader.userId, factionLeader.userName)
 		.orderBy(desc(sql`effort`), asc(factionLeader.userName))
 		.limit(100);
@@ -474,7 +470,7 @@ export const getFactionEffortFromFactionLeadersWeekly = async () => {
 		.select({
 			factionId: factionLeader.factionId,
 			effort: sum(factionLeader.efforts).mapWith(Number).as('effort'),
-			createdAt: factionLeader.createdAt,
+			createdAt: sql<Date>`MIN(${factionLeader.createdAt})`.as('created_at'),
 		})
 		.from(factionLeader)
 		.groupBy(factionLeader.factionId, factionLeader.submissionId)
@@ -485,42 +481,40 @@ export const getFactionEffortFromFactionLeadersWeekly = async () => {
 
 export const getFactionLeaderSubmissions = async () => {
 	console.time('getFactionLeaderSubmissions');
-	// Sum efforts for each faction per submissionId.
 	const factionEfforts = db
 		.select({
 			submissionId: factionLeader.submissionId,
-			factionEfforts: sum(factionLeader.efforts).mapWith(Number).as('faction_efforts'),
 			factionId: factionLeader.factionId,
+			factionEfforts: sum(factionLeader.efforts).mapWith(Number).as('faction_efforts'),
 		})
 		.from(factionLeader)
 		.groupBy(factionLeader.submissionId, factionLeader.factionId)
-		.orderBy(desc(sql<number>`faction_efforts`))
 		.as('sq');
-	// Sum efforts for each submissionId.
-	const submissionEfforts = db
-		.select({
+	const topFactionEfforts = db
+		.selectDistinctOn([factionEfforts.submissionId], {
 			submissionId: factionEfforts.submissionId,
-			totalEfforts: sum(factionEfforts.factionEfforts).mapWith(Number).as('total_efforts'),
+			factionId: factionEfforts.factionId,
+			factionEfforts: factionEfforts.factionEfforts,
 		})
 		.from(factionEfforts)
-		.groupBy(factionEfforts.submissionId)
-		.as('sq2');
-	// Main query.
-	let query = db
+		.orderBy(factionEfforts.submissionId, desc(factionEfforts.factionEfforts))
+		.as('top_sq');
+	const results = await db
 		.select({
 			submissionId: factionLeader.submissionId,
-			updatedAt: factionLeader.updatedAt,
-			totalEfforts: submissionEfforts.totalEfforts,
-			topFactionEffortsId: factionEfforts.factionId,
-			topFactionEfforts: factionEfforts.factionEfforts,
+			updatedAt: sql<Date>`MAX(${factionLeader.updatedAt})`.as('updated_at'),
+			totalEfforts: sum(factionLeader.efforts).mapWith(Number).as('total_efforts'),
+			topFactionEffortsId: topFactionEfforts.factionId,
+			topFactionEfforts: topFactionEfforts.factionEfforts,
 		})
 		.from(factionLeader)
-		.leftJoin(factionEfforts, eq(factionLeader.submissionId, factionEfforts.submissionId))
-		.leftJoin(submissionEfforts, eq(factionLeader.submissionId, submissionEfforts.submissionId))
-		.groupBy(factionLeader.submissionId)
-		.orderBy(desc(factionLeader.submissionId))
-		.$dynamic();
-	const results = await query;
+		.leftJoin(topFactionEfforts, eq(factionLeader.submissionId, topFactionEfforts.submissionId))
+		.groupBy(
+			factionLeader.submissionId,
+			topFactionEfforts.factionId,
+			topFactionEfforts.factionEfforts,
+		)
+		.orderBy(desc(factionLeader.submissionId));
 	console.timeEnd('getFactionLeaderSubmissions');
 	return { success: true, results };
 };
@@ -611,7 +605,7 @@ export const getTerritoryConflictModifiersByConflictId = async (conflictIds: num
 export const getEntityWorldLocations = async () => {
 	console.time('getEntityWorldLocations');
 	const results = await db
-		.select({ json: sql`${schema.cachedRepository.json}->'$."Muse.Goi2.Entity.WorldLocation"'` })
+		.select({ json: sql`${schema.cachedRepository.json}->'Muse.Goi2.Entity.WorldLocation'` })
 		.from(schema.cachedRepository)
 		.orderBy(desc(schema.cachedRepository.id))
 		.limit(1);
@@ -634,7 +628,7 @@ export const getWorldEvents = async () => {
 	console.time('getWorldEvents');
 	const base = db.select().from(schema.worldEvent);
 	const results = await base.orderBy(
-		sql`${schema.worldEvent.completeTime} IS NULL DESC, ${schema.worldEvent.completeTime} DESC, ${schema.worldEvent.startTime} DESC`,
+		sql`${schema.worldEvent.completeTime} DESC NULLS FIRST, ${schema.worldEvent.startTime} DESC`,
 	);
 	console.timeEnd('getWorldEvents');
 	return { success: true, results };

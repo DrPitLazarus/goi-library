@@ -1,9 +1,8 @@
 import type { RequestHandler } from './$types';
-import type { MySqlTableWithColumns } from 'drizzle-orm/mysql-core';
+import type { PgTableWithColumns } from 'drizzle-orm/pg-core';
 import { json } from '@sveltejs/kit';
 import { db, getCachedRepository } from '$lib/server/db';
 import { cachedRepositoryDifficultyLevelModifier, schema } from '$lib/server/db/schema';
-import { sql } from 'drizzle-orm';
 
 // This is horrible. Atrocious even. >_<
 export const GET: RequestHandler = async () => {
@@ -16,7 +15,6 @@ export const GET: RequestHandler = async () => {
 		repository,
 		'Muse.Goi2.Entity.FloatConstant',
 		schema.cachedRepositoryFloatConstant,
-		{ key: sql`${schema.cachedRepositoryFloatConstant.key}` },
 		(key: Array<any>) => {
 			let values = key.map((value) => ({ key: value.Key, value: value.Value }));
 			return values;
@@ -27,7 +25,6 @@ export const GET: RequestHandler = async () => {
 		repository,
 		'Muse.Goi2.Entity.SystemConfiguration',
 		schema.cachedRepositorySystemConfiguration,
-		{ key: sql`${schema.cachedRepositorySystemConfiguration.key}` },
 		(key: Array<any>) => {
 			let values = key.map((value) => ({ key: value.Key, value: value.Value }));
 			return values;
@@ -38,7 +35,6 @@ export const GET: RequestHandler = async () => {
 		repository,
 		'Muse.Goi2.Entity.Text',
 		schema.cachedRepositoryText,
-		{ id: sql`${schema.cachedRepositoryText.id}` },
 		(key: Array<any>) => {
 			let values = key.map((value) => ({ id: value.Id, key: value.Key, en: value.En }));
 			return values;
@@ -76,7 +72,7 @@ export const GET: RequestHandler = async () => {
 		await db
 			.insert(schema.cachedRepositoryText)
 			.values(toAddToText)
-			.onDuplicateKeyUpdate({ set: { id: sql`${schema.cachedRepositoryText.id}` } });
+			.onConflictDoNothing();
 
 		toAddToSpecialAbility = toAddToSpecialAbility.map((value) => ({
 			id: value.Id,
@@ -89,11 +85,11 @@ export const GET: RequestHandler = async () => {
 		await db
 			.insert(schema.cachedRepositorySpecialAbility)
 			.values(toAddToSpecialAbility)
-			.onDuplicateKeyUpdate({ set: { id: sql`${schema.cachedRepositorySpecialAbility.id}` } });
+			.onConflictDoNothing();
 		await db
 			.insert(schema.cachedRepositorySpecialAbilityParam)
 			.values(toAddToSpecialAbilityParam)
-			.onDuplicateKeyUpdate({ set: { id: sql`${schema.cachedRepositorySpecialAbilityParam.id}` } });
+			.onConflictDoNothing();
 
 		toAddToEffect = toAddToEffect.map((value) => ({
 			id: value.Id,
@@ -107,14 +103,13 @@ export const GET: RequestHandler = async () => {
 		await db
 			.insert(schema.cachedRepositorySkillEffect)
 			.values(toAddToEffect)
-			.onDuplicateKeyUpdate({ set: { id: sql`${schema.cachedRepositorySkillEffect.id}` } });
+			.onConflictDoNothing();
 	})();
 
 	await addKeyToDatabase(
 		repository,
 		'Muse.Goi2.Entity.SkillConfig',
 		schema.cachedRepositorySkillConfig,
-		{ activationId: sql`${schema.cachedRepositorySkillConfig.activationId}` },
 		async (key: Array<any>) => {
 			let values = key.map((value) => ({
 				activationId: value.ActivationId,
@@ -139,7 +134,6 @@ export const GET: RequestHandler = async () => {
 		repository,
 		'Muse.Goi2.Entity.SkillEffectDescriptor',
 		schema.cachedRepositorySkillEffectDescriptor,
-		{ id: sql`${schema.cachedRepositorySkillEffectDescriptor.id}` },
 		(key: Array<any>) => {
 			let values = key.map((value) => ({
 				id: value.Id,
@@ -157,7 +151,6 @@ export const GET: RequestHandler = async () => {
 		repository,
 		'Muse.Goi2.Entity.DifficultyLevel',
 		schema.cachedRepositoryDifficultyLevel,
-		{ id: sql`${schema.cachedRepositoryDifficultyLevel.id}` },
 		async (key: Array<any>) => {
 			let toAddToModifiers: Array<any> = [];
 			let values = key.map((value) => {
@@ -195,7 +188,7 @@ export const GET: RequestHandler = async () => {
 			await db
 				.insert(cachedRepositoryDifficultyLevelModifier)
 				.values(toAddToModifiers)
-				.onDuplicateKeyUpdate({ set: { id: sql`${cachedRepositoryDifficultyLevelModifier.id}` } });
+				.onConflictDoNothing();
 
 			return values;
 		},
@@ -208,13 +201,12 @@ export const GET: RequestHandler = async () => {
 async function addKeyToDatabase(
 	repository: any,
 	keyName: string,
-	schemaTable: MySqlTableWithColumns<any>,
-	duplicateObject: any,
+	schemaTable: PgTableWithColumns<any>,
 	processFunction: Function,
 ) {
 	let success = Object.hasOwn(repository, keyName);
 	if (!success) return json({ success, message: `No ${keyName}.` });
 	let key: Array<any> = repository[keyName];
 	let values = await processFunction(key);
-	await db.insert(schemaTable).values(values).onDuplicateKeyUpdate({ set: duplicateObject });
+	await db.insert(schemaTable).values(values).onConflictDoNothing();
 }
