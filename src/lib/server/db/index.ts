@@ -1,12 +1,16 @@
-import { dev } from '$app/environment';
-import { DB_URL_PROD, DB_URL_DEV } from '$env/static/private';
+import { building, dev } from '$app/environment';
+import { env } from '$env/dynamic/private';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { clan, factionLeader, player, schema } from './schema';
 import postgres from 'postgres';
 import { asc, count, desc, eq, or, inArray, ilike, sum, sql } from 'drizzle-orm';
 import { alias, type PgColumn } from 'drizzle-orm/pg-core';
 
-const client = postgres(dev ? DB_URL_DEV : DB_URL_PROD);
+const dbUrl = dev ? env.DB_URL_DEV : env.DB_URL_PROD;
+if (!building && !dbUrl) {
+	throw new Error(`${dev ? 'DB_URL_DEV' : 'DB_URL_PROD'} is not set`);
+}
+const client = postgres(dbUrl ?? '');
 export const db = drizzle({ client, casing: 'snake_case' });
 
 export const getCachedRepository = async () => {
