@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { factionNames, formatDate, formatDuration, timeAgo } from '$lib/shared';
+	import { diamondSymbol, factionNames, formatDate, formatDuration, timeAgo } from '$lib/shared';
 
 	import * as Card from '$lib/components/ui/card';
 	import { Progress } from '$lib/components/ui/progress';
@@ -23,8 +23,11 @@
 		{#each data.worldEvents.results as event}
 			{@const isStarted = event.startTime <= new Date()}
 			{@const isEnded = event.endTime <= new Date()}
+			{@const isEventTypeAllianceGoal = event.eventType === 'AllianceGoal'}
 			<div class="event-entry">
-				<h3 class="event-name">{event.name}</h3>
+				<h3 class="event-name">
+					{isEventTypeAllianceGoal ? `${diamondSymbol} ${event.name}` : `${event.name}`}
+				</h3>
 				<p class="event-objectives">
 					{event.objectives}{#if !event.objectives.trim().endsWith('.')}.{/if}
 				</p>
@@ -45,11 +48,52 @@
 							{@const factions = faction.FactionIds.map((id: number) => factionNames[id]).join(
 								', ',
 							)}
-							<p>Progress: {current} / {goal} {Math.floor(percent)}%</p>
+							<p>
+								Progress: {current.toLocaleString()} / {goal.toLocaleString()}
+								{Math.floor(percent)}%
+							</p>
 							<Progress value={percent} class="w-75" />
-							<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
+							{#if event.progress.length > 1}
+								<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
+							{/if}
 						{/each}
 						<!-- <pre>{JSON.stringify(event.progress, null, 2)}</pre> -->
+					</div>
+				{/if}
+				{#if event.progressHistory.length > 0}
+					{@const progressHistoryCount = event.progressHistory.length}
+					<div class="event-progress-history">
+						<details>
+							<summary>Progress History ({progressHistoryCount.toLocaleString()})</summary>
+							<ol class="ml-6 list-decimal">
+								{#each event.progressHistory as history}
+									<li>
+										{#each history.progress as faction}
+											{@const current = faction?.Current ?? 2}
+											{@const goal = faction?.Goal ?? 100}
+											{@const percent = (current / goal) * 100}
+											{@const factions = faction.FactionIds.map(
+												(id: number) => factionNames[id],
+											).join(', ')}
+											<p>
+												{current.toLocaleString()} / {goal.toLocaleString()}
+												{Math.floor(percent)}%
+											</p>
+											<Progress value={percent} class="w-75" />
+											{#if history.progress.length > 1}
+												<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
+											{/if}
+										{/each}
+										<span class="text-yellow-900"
+											>{timeAgo(new Date(history.date))} ({formatDate(
+												new Date(history.date),
+											)})</span
+										>
+										<!-- <pre>{JSON.stringify(history.progress, null, 2)}</pre> -->
+									</li>
+								{/each}
+							</ol>
+						</details>
 					</div>
 				{/if}
 				{#if event.completeTime !== null}
@@ -63,7 +107,7 @@
 								Winning Faction{event.completedFactions.length > 1 ? 's' : ''}: {factions}
 							</p>
 						{:else}
-							<p class="text-green-500">No winning factions... :(</p>
+							<p class="text-yellow-900">No winning factions... :(</p>
 						{/if}
 						<p>
 							<span class="text-green-500"

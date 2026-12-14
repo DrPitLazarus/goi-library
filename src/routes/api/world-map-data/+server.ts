@@ -2,7 +2,8 @@ import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
 import { db, query } from '$lib/server/db';
 import { schema } from '$lib/server/db/schema';
-import { desc, sql } from 'drizzle-orm';
+import { desc, inArray, sql } from 'drizzle-orm';
+import isEqual from 'lodash/isEqual';
 
 export const GET: RequestHandler = async () => {
 	const result = await query.getWorldEvents();
@@ -74,6 +75,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			completeTime: Date | null;
 			completedFactions: number[];
 			progress: any[];
+			progressHistory: Array<{ date: string; submitterId: number; progress: any[] }>;
 			rewards: any[];
 			rewardBuff: string;
 			rewardBuffAmount: number;
@@ -86,10 +88,41 @@ export const POST: RequestHandler = async ({ request }) => {
 			submitterId: number;
 		}
 
+		const eventIds = data.events.map((event: any) => event.Id);
+		const previousEvents = await db
+			.select()
+			.from(schema.worldEvent)
+			.where(inArray(schema.worldEvent.id, eventIds));
+		const previousEventsMap = new Map(previousEvents.map((event) => [event.id, event]));
+		console.log(`worldEvent: fetched ${previousEvents.length} previous events from database`);
+
 		const transformedEvents: WorldEvent[] = [];
 
 		for (const event of data.events) {
 			const completeTime = event.CompleteTime != null ? new Date(event.CompleteTime) : null;
+			const progressHistory: Array<{ date: string; submitterId: number; progress: any[] }> = [];
+			if (previousEventsMap.has(event.Id)) {
+				// console.log(`worldEvent: previous event found for event ${event.Id}`);
+				const previousEvent = previousEventsMap.get(event.Id);
+				if (event.Progress && !isEqual(event.Progress, previousEvent?.progress)) {
+					progressHistory.push({
+						date: previousEvent?.updatedAt?.toISOString() ?? new Date().toISOString(),
+						submitterId,
+						progress: previousEvent?.progress ?? [],
+					});
+					console.log(
+						`worldEvent: progress changed for event ${event.Id}, added to progressHistory`,
+					);
+				}
+				if (previousEvent) {
+					progressHistory.push(
+						...previousEvent.progressHistory.toSorted(
+							// Recent first
+							(a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+						),
+					);
+				}
+			}
 
 			transformedEvents.push({
 				id: event.Id,
@@ -104,6 +137,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				completeTime,
 				completedFactions: Array.isArray(event.CompletedFactions) ? event.CompletedFactions : [],
 				progress: event.Progress ?? [],
+				progressHistory,
 				rewards: event.Rewards ?? [],
 				rewardBuff: event.RewardBuff ?? '',
 				rewardBuffAmount: event.RewardBuffAmount ?? 0,
@@ -128,6 +162,7 @@ export const POST: RequestHandler = async ({ request }) => {
 						completeTime: sql`VALUES(complete_time)`,
 						completedFactions: sql`VALUES(completed_factions)`,
 						progress: sql`VALUES(progress)`,
+						progressHistory: sql`VALUES(progress_history)`,
 						rewardBuff: sql`VALUES(reward_buff)`,
 						rewardBuffAmount: sql`VALUES(reward_buff_amount)`,
 						rewardBuffHours: sql`VALUES(reward_buff_hours)`,
