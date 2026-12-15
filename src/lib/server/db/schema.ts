@@ -393,6 +393,68 @@ export const worldEvent = pgTable('world_event', {
 	submitterId: integer(),
 });
 
+export const serverConfigVersion = pgTable(
+	'server_config_version',
+	{
+		id: serial().primaryKey(),
+		contentHash: varchar({ length: 64 }).notNull(),
+		rawHashes: jsonb().$type<string[]>().default([]).notNull(),
+		dataSetId: varchar({ length: 128 }),
+		label: text(),
+		firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		submitterId: integer(),
+		entityCounts: jsonb().$type<Record<string, number>>().default({}).notNull(),
+		changeSummary: jsonb()
+			.$type<Record<string, { added: number; modified: number; removed: number }>>()
+			.default({})
+			.notNull(),
+	},
+	(table) => [index('scv_content_hash_idx').on(table.contentHash)],
+);
+
+export const serverConfigEntity = pgTable(
+	'server_config_entity',
+	{
+		id: serial().primaryKey(),
+		entityType: varchar({ length: 64 }).notNull(),
+		entityKey: varchar({ length: 255 }).notNull(),
+		data: jsonb().notNull(),
+		dataHash: varchar({ length: 64 }).notNull(),
+		validFromVersion: integer()
+			.notNull()
+			.references(() => serverConfigVersion.id),
+		validToVersion: integer().references(() => serverConfigVersion.id),
+	},
+	(table) => [
+		index('sce_type_versions_idx').on(
+			table.entityType,
+			table.validFromVersion,
+			table.validToVersion,
+		),
+		index('sce_type_key_from_idx').on(table.entityType, table.entityKey, table.validFromVersion),
+		index('sce_active_type_key_idx')
+			.on(table.entityType, table.entityKey)
+			.where(sql`valid_to_version IS NULL`),
+	],
+);
+
+export const serverConfigChange = pgTable(
+	'server_config_change',
+	{
+		id: serial().primaryKey(),
+		versionId: integer()
+			.notNull()
+			.references(() => serverConfigVersion.id),
+		entityType: varchar({ length: 64 }).notNull(),
+		entityKey: varchar({ length: 255 }).notNull(),
+		changeType: varchar({ length: 16 }).notNull(),
+		oldEntityId: integer().references(() => serverConfigEntity.id),
+		newEntityId: integer().references(() => serverConfigEntity.id),
+	},
+	(table) => [index('scc_version_type_idx').on(table.versionId, table.entityType)],
+);
+
 export const schema = {
 	cachedRepository,
 	cachedRepositoryFloatConstant,
@@ -415,4 +477,7 @@ export const schema = {
 	territoryConflictModifierPair,
 	territoryConflictLog,
 	worldEvent,
+	serverConfigVersion,
+	serverConfigEntity,
+	serverConfigChange,
 };
