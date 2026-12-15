@@ -1,46 +1,43 @@
 import { type SQL, sql } from 'drizzle-orm';
 import {
-	int,
+	integer,
+	serial,
 	text,
-	mysqlTable,
-	json,
+	pgTable,
+	jsonb,
 	timestamp,
-	double,
+	doublePrecision,
 	varchar,
 	index,
 	boolean,
-	float,
+	real,
 	primaryKey,
 	foreignKey,
-} from 'drizzle-orm/mysql-core';
+} from 'drizzle-orm/pg-core';
 
 export const timestampColumns = {
-	createdAt: timestamp()
-		.notNull()
-		.default(sql`(utc_timestamp())`),
-	updatedAt: timestamp()
-		.notNull()
-		.default(sql`(utc_timestamp())`),
+	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+	updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 };
 
-export const cachedRepository = mysqlTable(
+export const cachedRepository = pgTable(
 	'cached_repository',
 	{
 		createdAt: timestampColumns.createdAt,
-		id: int().primaryKey().autoincrement(),
-		json: json().default({}),
-		submitterId: int().notNull(),
+		id: serial().primaryKey(),
+		json: jsonb().default({}),
+		submitterId: integer().notNull(),
 	},
 	(table) => [index('created_at_index').on(table.createdAt)],
 );
 
-export const cachedRepositoryFloatConstant = mysqlTable('cached_repository_float_constant', {
+export const cachedRepositoryFloatConstant = pgTable('cached_repository_float_constant', {
 	createdAt: timestampColumns.createdAt,
 	key: varchar('key', { length: 255 }).primaryKey(),
-	value: double('value').notNull(),
+	value: doublePrecision('value').notNull(),
 });
 
-export const cachedRepositorySystemConfiguration = mysqlTable(
+export const cachedRepositorySystemConfiguration = pgTable(
 	'cached_repository_system_configuration',
 	{
 		createdAt: timestampColumns.createdAt,
@@ -51,30 +48,30 @@ export const cachedRepositorySystemConfiguration = mysqlTable(
 
 // Not very much in here, but noticed NameText, DescriptionText, TitleText, Description,
 // FullDescriptionText have the same 3 fields. Reminder: Going to dump those entries in here.
-export const cachedRepositoryText = mysqlTable('cached_repository_text', {
+export const cachedRepositoryText = pgTable('cached_repository_text', {
 	createdAt: timestampColumns.createdAt,
-	id: int('id').primaryKey(),
+	id: integer('id').primaryKey(),
 	key: varchar('key', { length: 255 }).notNull(),
 	en: text('en').notNull(),
 });
 
-export const cachedRepositorySkillConfig = mysqlTable(
+export const cachedRepositorySkillConfig = pgTable(
 	'cached_repository_skill_config',
 	{
 		createdAt: timestampColumns.createdAt,
-		activationId: int('activation_id').primaryKey(),
+		activationId: integer('activation_id').primaryKey(),
 		name: varchar('name', { length: 255 }).notNull(),
-		nameTextId: int('name_text_id').notNull(),
-		cooldownTime: double('cooldown_time').notNull(),
+		nameTextId: integer('name_text_id').notNull(),
+		cooldownTime: doublePrecision('cooldown_time').notNull(),
 		context: varchar('context', { length: 255 }).notNull(),
 		range: varchar('range', { length: 255 }).notNull(),
 		type: varchar('type', { length: 255 }).notNull(),
-		descriptionTextId: int('description_text_id').notNull(),
+		descriptionTextId: integer('description_text_id').notNull(),
 		public: boolean('public').notNull(),
 		coopOnly: boolean('coop_only').notNull(),
 		defaultUnlocked: boolean('default_unlocked').notNull(),
-		goldenAssetId: int('golden_asset_id').notNull(),
-		specialAbilityId: int('special_ability_id'),
+		goldenAssetId: integer('golden_asset_id').notNull(),
+		specialAbilityId: integer('special_ability_id'),
 	},
 	// , (table => {
 	//   return {
@@ -99,17 +96,17 @@ export const cachedRepositorySkillConfig = mysqlTable(
 export type SkillConfig = typeof cachedRepositorySkillConfig.$inferSelect;
 
 // Made Effects its own table. Created because of skillConfig table.
-export const cachedRepositorySkillEffect = mysqlTable(
+export const cachedRepositorySkillEffect = pgTable(
 	'cached_repository_skill_effect',
 	{
 		createdAt: timestampColumns.createdAt,
-		id: int('id').primaryKey(),
-		activationId: int('activation_id').notNull(),
-		unlockLevel: int('unlock_level').notNull(),
+		id: integer('id').primaryKey(),
+		activationId: integer('activation_id').notNull(),
+		unlockLevel: integer('unlock_level').notNull(),
 		type: varchar('type', { length: 255 }).notNull(),
-		duration: double('duration').notNull(),
-		strength: double('strength').notNull(),
-		scale: double('scale').notNull(),
+		duration: doublePrecision('duration').notNull(),
+		strength: doublePrecision('strength').notNull(),
+		scale: doublePrecision('scale').notNull(),
 	},
 	// , table => {
 	//   return {
@@ -122,11 +119,11 @@ export const cachedRepositorySkillEffect = mysqlTable(
 	// }
 );
 
-export const cachedRepositorySkillEffectDescriptor = mysqlTable(
+export const cachedRepositorySkillEffectDescriptor = pgTable(
 	'cached_repository_skill_effect_descriptor',
 	{
 		createdAt: timestampColumns.createdAt,
-		id: int('id').primaryKey(),
+		id: integer('id').primaryKey(),
 		type: varchar('type', { length: 255 }).notNull(),
 		context: text('context').notNull(),
 		mixedFormatString: text('mixed_format_string').notNull(),
@@ -135,15 +132,15 @@ export const cachedRepositorySkillEffectDescriptor = mysqlTable(
 	},
 );
 
-export const cachedRepositorySpecialAbility = mysqlTable(
+export const cachedRepositorySpecialAbility = pgTable(
 	'cached_repository_special_ability',
 	{
 		createdAt: timestampColumns.createdAt,
-		id: int('id').primaryKey(),
-		activationId: int('activation_id').notNull(),
+		id: integer('id').primaryKey(),
+		activationId: integer('activation_id').notNull(),
 		className: varchar('class_name', { length: 255 }).notNull(),
-		cooldownTime: int('cooldown_time').notNull(),
-		duration: int('duration').notNull(),
+		cooldownTime: integer('cooldown_time').notNull(),
+		duration: integer('duration').notNull(),
 		shipwideDisplay: boolean('shipwide_display').notNull(),
 	},
 	// , table => {
@@ -158,12 +155,12 @@ export const cachedRepositorySpecialAbility = mysqlTable(
 );
 
 // Reminder: Convert the object to an array!
-export const cachedRepositorySpecialAbilityParam = mysqlTable(
+export const cachedRepositorySpecialAbilityParam = pgTable(
 	'cached_repository_special_ability_param',
 	{
 		createdAt: timestampColumns.createdAt,
-		id: int('id').primaryKey().autoincrement(),
-		specialAbilityId: int('special_ability_id').notNull(),
+		id: serial('id').primaryKey(),
+		specialAbilityId: integer('special_ability_id').notNull(),
 		key: varchar('key', { length: 255 }).notNull(),
 		value: varchar('value', { length: 255 }).notNull(),
 	},
@@ -178,164 +175,158 @@ export const cachedRepositorySpecialAbilityParam = mysqlTable(
 	// }
 );
 
-export const cachedRepositoryItem = mysqlTable('cached_repository_item', {
+export const cachedRepositoryItem = pgTable('cached_repository_item', {
 	createdAt: timestampColumns.createdAt,
-	id: int('id').primaryKey(),
+	id: integer('id').primaryKey(),
 });
 
-export const cachedRepositoryDifficultyLevel = mysqlTable('cached_repository_difficulty_level', {
+export const cachedRepositoryDifficultyLevel = pgTable('cached_repository_difficulty_level', {
 	createdAt: timestampColumns.createdAt,
-	id: int('id').primaryKey(),
+	id: integer('id').primaryKey(),
 	name: varchar('name', { length: 255 }).notNull(),
 	public: boolean('public').notNull(),
-	levelLowerBound: int('level_lower_bound').notNull(),
-	levelUpperBound: int('level_upper_bound').notNull(),
-	worldScoreModifier: double('world_score_modifier').notNull(),
-	enemyBudgetScale: double('enemy_budge_scale').notNull(),
+	levelLowerBound: integer('level_lower_bound').notNull(),
+	levelUpperBound: integer('level_upper_bound').notNull(),
+	worldScoreModifier: doublePrecision('world_score_modifier').notNull(),
+	enemyBudgetScale: doublePrecision('enemy_budge_scale').notNull(),
 });
 
-export const cachedRepositoryDifficultyLevelModifier = mysqlTable(
+export const cachedRepositoryDifficultyLevelModifier = pgTable(
 	'cached_repository_difficulty_level_modifier',
 	{
 		createdAt: timestampColumns.createdAt,
-		difficultyLevelId: int('difficulty_level_id').notNull(),
-		id: int('id').primaryKey(),
+		difficultyLevelId: integer('difficulty_level_id').notNull(),
+		id: integer('id').primaryKey(),
 		team: varchar('team', { length: 25 }).notNull(),
 		affectsUnits: varchar('affects_units', { length: 255 }).notNull(),
 		effect: varchar('effect', { length: 255 }).notNull(),
-		strength: double('strength').notNull(),
+		strength: doublePrecision('strength').notNull(),
 	},
 );
 
-export const clan = mysqlTable('clan', {
+export const clan = pgTable('clan', {
 	...timestampColumns,
-	id: int('id').primaryKey(),
+	id: integer('id').primaryKey(),
 	name: varchar('name', { length: 100 }).notNull(),
 	tag: varchar('tag', { length: 4 }).notNull(),
 	quote: text('quote'),
 	message1: text('message1'),
 	message2: text('message2'),
 	message3: text('message3'),
-	xp: int('xp').notNull(),
-	commendations: int('commendations').notNull(),
-	memberCount: int('member_count').notNull(),
-	submitterId: int(),
+	xp: integer('xp').notNull(),
+	commendations: integer('commendations').notNull(),
+	memberCount: integer('member_count').notNull(),
+	submitterId: integer(),
 });
 
-export const player = mysqlTable(
+export const player = pgTable(
 	'player',
 	{
 		...timestampColumns,
-		id: int('id').primaryKey(),
+		id: integer('id').primaryKey(),
 		name: varchar('name', { length: 32 }).notNull(),
-		lastOnline: timestamp('last_online').notNull(),
-		lastKnownClass: int('last_known_class').notNull(),
-		clanRole: int('clan_role').notNull(),
-		profilePicture: int('profile_picture').notNull(),
-		clanId: int('clan_id').notNull(),
-		titleId: int('title_id').notNull(),
+		lastOnline: timestamp('last_online', { withTimezone: true }).notNull(),
+		lastKnownClass: integer('last_known_class').notNull(),
+		clanRole: integer('clan_role').notNull(),
+		profilePicture: integer('profile_picture').notNull(),
+		clanId: integer('clan_id').notNull(),
+		titleId: integer('title_id').notNull(),
 		title: varchar('title', { length: 32 }).notNull(),
 		description: varchar('description', { length: 64 }),
-		joinDate: timestamp('join_date').notNull(),
-		skirmishMatches: int('skirmish_matches').notNull(),
-		allianceMatches: int('alliance_matches').notNull(),
-		matchCompletionRate: float('match_completion_rate').notNull(),
-		factionId: int('faction_id').notNull(),
-		ranks: json('ranks').notNull(),
-		ranksTotal: int('ranks_total')
+		joinDate: timestamp('join_date', { withTimezone: true }).notNull(),
+		skirmishMatches: integer('skirmish_matches').notNull(),
+		allianceMatches: integer('alliance_matches').notNull(),
+		matchCompletionRate: real('match_completion_rate').notNull(),
+		factionId: integer('faction_id').notNull(),
+		ranks: jsonb('ranks').notNull(),
+		ranksTotal: integer('ranks_total')
 			.generatedAlwaysAs(
 				(): SQL =>
-					sql`${player.ranks}->>'$.Pilot' + ${player.ranks}->>'$.Gunner' + ${player.ranks}->>'$.Engineer'`,
-				{ mode: 'stored' },
+					sql`COALESCE((${player.ranks}->>'Pilot')::int, 0) + COALESCE((${player.ranks}->>'Gunner')::int, 0) + COALESCE((${player.ranks}->>'Engineer')::int, 0)`,
 			)
 			.notNull(),
-		playedTime: json('played_time').notNull(),
-		playedTimeTotal: int('played_time_total')
+		playedTime: jsonb('played_time').notNull(),
+		playedTimeTotal: integer('played_time_total')
 			.generatedAlwaysAs(
 				(): SQL =>
-					sql`${player.playedTime}->>'$.Pilot' + ${player.playedTime}->>'$.Gunner' + ${player.playedTime}->>'$.Engineer'`,
-				{ mode: 'stored' },
+					sql`COALESCE((${player.playedTime}->>'Pilot')::int, 0) + COALESCE((${player.playedTime}->>'Gunner')::int, 0) + COALESCE((${player.playedTime}->>'Engineer')::int, 0)`,
 			)
 			.notNull(),
-		badges: json('badges').notNull(),
-		achievements: json('achievements').notNull(),
-		appearance: json('appearance').notNull(),
-		submitterId: int(),
+		badges: jsonb('badges').notNull(),
+		achievements: jsonb('achievements').notNull(),
+		appearance: jsonb('appearance').notNull(),
+		submitterId: integer(),
 	},
-	(table) => {
-		return {
-			nameIndex: index('nameIndex').on(table.name),
-			clanIndex: index('clanIndex').on(table.clanId),
-			// lastOnlineIndex: index('lastOnlineIndex').on(table.lastOnline),
-			// ranksTotalIndex: index('ranksTotalIndex').on(table.ranksTotal),
-			// playedTimeTotalIndex: index('playedTimeTotalIndex').on(table.playedTimeTotal),
-			// CREATE INDEX playedTimeTotalIndex ON player (played_time_total DESC);
-			// CREATE INDEX ranksTotalIndex ON player (ranks_total DESC);
-			// CREATE INDEX lastOnlineIndex ON player (last_online DESC);
-		};
-	},
+	(table) => [
+		index('nameIndex').on(table.name),
+		index('clanIndex').on(table.clanId),
+		// lastOnlineIndex: index('lastOnlineIndex').on(table.lastOnline),
+		// ranksTotalIndex: index('ranksTotalIndex').on(table.ranksTotal),
+		// playedTimeTotalIndex: index('playedTimeTotalIndex').on(table.playedTimeTotal),
+		// CREATE INDEX playedTimeTotalIndex ON player (played_time_total DESC);
+		// CREATE INDEX ranksTotalIndex ON player (ranks_total DESC);
+		// CREATE INDEX lastOnlineIndex ON player (last_online DESC);
+	],
 );
 
-export const factionLeader = mysqlTable(
+export const factionLeader = pgTable(
 	'faction_leader',
 	{
 		...timestampColumns,
-		id: int('id').primaryKey().autoincrement(),
-		submissionId: int('submission_id').notNull(),
-		factionId: int('faction_id').notNull(),
-		rank: int('rank').notNull(),
-		userId: int('user_id').notNull(),
+		id: serial('id').primaryKey(),
+		submissionId: integer('submission_id').notNull(),
+		factionId: integer('faction_id').notNull(),
+		rank: integer('rank').notNull(),
+		userId: integer('user_id').notNull(),
 		userName: varchar('user_name', { length: 32 }).notNull(),
-		efforts: int('efforts').notNull(),
-		submitterId: int(),
+		efforts: integer('efforts').notNull(),
+		submitterId: integer(),
 	},
-	(table) => {
-		return {
-			// submissionIdIndex: index('submissionIdIndex').on(table.submissionId),
-			// CREATE INDEX submissionIdIndex ON faction_leader (submission_id DESC)
-		};
-	},
+	(table) => [
+		// submissionIdIndex: index('submissionIdIndex').on(table.submissionId),
+		// CREATE INDEX submissionIdIndex ON faction_leader (submission_id DESC)
+	],
 );
 
-export const territoryState = mysqlTable('territory_state', {
+export const territoryState = pgTable('territory_state', {
 	...timestampColumns,
-	id: int().primaryKey().autoincrement(),
-	submissionId: int().notNull(),
-	territoryId: int().notNull(),
-	factionId: int().notNull(),
-	allianceId: int().notNull(),
-	submitterId: int(),
+	id: serial().primaryKey(),
+	submissionId: integer().notNull(),
+	territoryId: integer().notNull(),
+	factionId: integer().notNull(),
+	allianceId: integer().notNull(),
+	submitterId: integer(),
 });
 
-export const territoryConflict = mysqlTable('territory_conflict', {
+export const territoryConflict = pgTable('territory_conflict', {
 	...timestampColumns,
-	id: int().primaryKey().autoincrement(),
-	submissionId: int().notNull(),
-	territoryId: int().notNull(),
-	factionId: int().notNull(),
+	id: serial().primaryKey(),
+	submissionId: integer().notNull(),
+	territoryId: integer().notNull(),
+	factionId: integer().notNull(),
 	isDefender: boolean().notNull(),
-	efforts: int().notNull(),
-	goal: int().notNull(),
-	additionalGoal: int().notNull(),
-	wall: int().notNull(),
-	leadersDeployedCount: int().notNull(),
-	submitterId: int(),
+	efforts: integer().notNull(),
+	goal: integer().notNull(),
+	additionalGoal: integer().notNull(),
+	wall: integer().notNull(),
+	leadersDeployedCount: integer().notNull(),
+	submitterId: integer(),
 });
 
-export const territoryConflictModifier = mysqlTable('territory_conflict_modifier', {
+export const territoryConflictModifier = pgTable('territory_conflict_modifier', {
 	...timestampColumns,
-	id: int().primaryKey().autoincrement(),
+	id: serial().primaryKey(),
 	modifier: varchar({ length: 64 }).notNull(),
-	amount: float().notNull(),
+	amount: real().notNull(),
 	additionalInfo: varchar({ length: 64 }),
-	submitterId: int(),
+	submitterId: integer(),
 });
 
-export const territoryConflictModifierPair = mysqlTable(
+export const territoryConflictModifierPair = pgTable(
 	'territory_conflict_modifier_pair',
 	{
-		conflictId: int(),
-		modifierId: int(),
+		conflictId: integer().notNull(),
+		modifierId: integer().notNull(),
 	},
 	(table) => [
 		primaryKey({ columns: [table.conflictId, table.modifierId] }),
@@ -352,54 +343,54 @@ export const territoryConflictModifierPair = mysqlTable(
 	],
 );
 
-export const territoryConflictLog = mysqlTable(
+export const territoryConflictLog = pgTable(
 	'territory_conflict_log',
 	{
 		...timestampColumns,
-		submissionId: int().notNull(),
-		factionId: int().notNull(),
-		targetFactionId: int().notNull(),
-		territoryId: int().notNull(),
+		submissionId: integer().notNull(),
+		factionId: integer().notNull(),
+		targetFactionId: integer().notNull(),
+		territoryId: integer().notNull(),
 		type: varchar({ length: 32 }).notNull(),
-		time: timestamp().notNull(),
-		submitterId: int().notNull(),
+		time: timestamp({ withTimezone: true }).notNull(),
+		submitterId: integer().notNull(),
 	},
 	(table) => [
 		primaryKey({
 			columns: [table.factionId, table.targetFactionId, table.territoryId, table.type, table.time],
-			name: 'primary',
+			name: 'territory_conflict_log_pkey',
 		}),
 	],
 );
 
-export const worldEvent = mysqlTable('world_event', {
+export const worldEvent = pgTable('world_event', {
 	...timestampColumns,
-	id: int().primaryKey().notNull(),
+	id: integer().primaryKey().notNull(),
 	name: varchar({ length: 255 }).notNull(),
 	type: varchar({ length: 128 }).notNull(),
-	rawObjectives: json().$type<any[]>().notNull(),
+	rawObjectives: jsonb().$type<any[]>().notNull(),
 	objectives: text().notNull(),
 	description: text(),
-	imageId: int().notNull(),
-	startTime: timestamp().notNull(),
-	endTime: timestamp().notNull(),
-	completeTime: timestamp(),
-	completedFactions: json().$type<number[]>().default([]).notNull(),
-	progress: json().$type<any[]>().default([]).notNull(),
-	progressHistory: json()
+	imageId: integer().notNull(),
+	startTime: timestamp({ withTimezone: true }).notNull(),
+	endTime: timestamp({ withTimezone: true }).notNull(),
+	completeTime: timestamp({ withTimezone: true }),
+	completedFactions: jsonb().$type<number[]>().default([]).notNull(),
+	progress: jsonb().$type<any[]>().default([]).notNull(),
+	progressHistory: jsonb()
 		.$type<Array<{ date: string; submitterId: number; progress: any[] }>>()
 		.default([])
 		.notNull(),
-	rewards: json().$type<any[]>().default([]),
+	rewards: jsonb().$type<any[]>().default([]),
 	rewardBuff: varchar({ length: 128 }).notNull(),
-	rewardBuffAmount: float().notNull(),
-	rewardBuffHours: float().notNull(),
-	rewardMultiplier: float().notNull(),
-	durationModifier: float().notNull(),
-	originalDurationSeconds: int().notNull(),
+	rewardBuffAmount: real().notNull(),
+	rewardBuffHours: real().notNull(),
+	rewardMultiplier: real().notNull(),
+	durationModifier: real().notNull(),
+	originalDurationSeconds: integer().notNull(),
 	eventType: varchar({ length: 64 }).notNull(),
-	allianceId: int().notNull(),
-	submitterId: int(),
+	allianceId: integer().notNull(),
+	submitterId: integer(),
 });
 
 export const schema = {

@@ -37,10 +37,11 @@ export const POST: RequestHandler = async ({ request }) => {
 	await db
 		.insert(player)
 		.values(mappedJson)
-		.onDuplicateKeyUpdate({
+		.onConflictDoUpdate({
+			target: player.id,
 			set: {
 				...mappedJson,
-				updatedAt: sql`(utc_timestamp())`,
+				updatedAt: sql`now()`,
 			},
 		});
 	return json({ success: true });

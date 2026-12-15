@@ -3,6 +3,7 @@
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
+	"packageManager": "pnpm@11.18.0",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
@@ -15,7 +16,8 @@
 		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
-		"db:studio": "drizzle-kit studio"
+		"db:studio": "drizzle-kit studio",
+		"deploy:push": "node scripts/deploy-branch.js"
 	},
 	"devDependencies": {
 		"@internationalized/date": "^3.12.2",
@@ -35,7 +37,8 @@
 		"drizzle-orm": "^0.45.2",
 		"humanize-duration": "^3.34.0",
 		"lodash": "^4.18.1",
-		"mysql2": "^3.22.5",
+		"mysql2": "^3.26.6",
+		"postgres": "^4.3.0",
 		"prettier": "^3.9.4",
 		"prettier-plugin-svelte": "^4.1.1",
 		"prettier-plugin-tailwindcss": "^0.8.0",

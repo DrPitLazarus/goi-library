@@ -55,7 +55,16 @@ export const POST: RequestHandler = async ({ request }) => {
 			await db
 				.insert(schema.territoryConflictLog)
 				.values(transformedContests)
-				.onDuplicateKeyUpdate({ set: { updatedAt: sql`(utc_timestamp())` } });
+				.onConflictDoUpdate({
+					target: [
+						schema.territoryConflictLog.factionId,
+						schema.territoryConflictLog.targetFactionId,
+						schema.territoryConflictLog.territoryId,
+						schema.territoryConflictLog.type,
+						schema.territoryConflictLog.time,
+					],
+					set: { updatedAt: sql`now()` },
+				});
 			console.log(`territoryConflictLog: inserted ${transformedContests.length} rows`);
 		}
 	}
@@ -155,20 +164,21 @@ export const POST: RequestHandler = async ({ request }) => {
 			await db
 				.insert(schema.worldEvent)
 				.values(transformedEvents)
-				.onDuplicateKeyUpdate({
+				.onConflictDoUpdate({
+					target: schema.worldEvent.id,
 					set: {
-						updatedAt: sql`(utc_timestamp())`,
-						startTime: sql`VALUES(start_time)`,
-						completeTime: sql`VALUES(complete_time)`,
-						completedFactions: sql`VALUES(completed_factions)`,
-						progress: sql`VALUES(progress)`,
-						progressHistory: sql`VALUES(progress_history)`,
-						rewardBuff: sql`VALUES(reward_buff)`,
-						rewardBuffAmount: sql`VALUES(reward_buff_amount)`,
-						rewardBuffHours: sql`VALUES(reward_buff_hours)`,
-						rewardMultiplier: sql`VALUES(reward_multiplier)`,
-						durationModifier: sql`VALUES(duration_modifier)`,
-						originalDurationSeconds: sql`VALUES(original_duration_seconds)`,
+						updatedAt: sql`now()`,
+						startTime: sql`excluded.start_time`,
+						completeTime: sql`excluded.complete_time`,
+						completedFactions: sql`excluded.completed_factions`,
+						progress: sql`excluded.progress`,
+						progressHistory: sql`excluded.progress_history`,
+						rewardBuff: sql`excluded.reward_buff`,
+						rewardBuffAmount: sql`excluded.reward_buff_amount`,
+						rewardBuffHours: sql`excluded.reward_buff_hours`,
+						rewardMultiplier: sql`excluded.reward_multiplier`,
+						durationModifier: sql`excluded.duration_modifier`,
+						originalDurationSeconds: sql`excluded.original_duration_seconds`,
 					},
 				});
 			console.log(`worldEvent: inserted/updated ${transformedEvents.length} rows`);

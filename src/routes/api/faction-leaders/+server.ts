@@ -50,6 +50,6 @@ export const POST: RequestHandler = async ({ request }) => {
 	await db
 		.insert(factionLeader)
 		.values(transformedRawJson)
-		.onDuplicateKeyUpdate({ set: { updatedAt: sql`(utc_timestamp())` } });
+		.onConflictDoUpdate({ target: factionLeader.id, set: { updatedAt: sql`now()` } });
 	return json({ success: true });
 };

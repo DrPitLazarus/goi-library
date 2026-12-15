@@ -25,7 +25,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	) {
 		const results = await db
 			.selectDistinct({
-				day: sql`date(created_at)`,
+				day: sql`date(${territoryState.createdAt} AT TIME ZONE 'UTC')`,
 				createdAt: territoryState.createdAt,
 				submissionId: territoryState.submissionId,
 			})
@@ -131,9 +131,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	await db
 		.insert(territoryState)
 		.values(transformedJson)
-		.onDuplicateKeyUpdate({
+		.onConflictDoUpdate({
+			target: territoryState.id,
 			set: {
-				updatedAt: sql`(utc_timestamp())`,
+				updatedAt: sql`now()`,
 			},
 		});
 	console.log(`territoryState: inserted!`);

@@ -6,7 +6,6 @@ import {
 	territoryConflictModifier,
 	territoryConflictModifierPair,
 } from '$lib/server/db/schema';
-import { sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 import pullAllWith from 'lodash/pullAllWith';
 import uniqWith from 'lodash/uniqWith';
@@ -93,10 +92,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		await db
 			.insert(territoryConflictModifier)
 			.values(modifiersNotInTable)
-			.onDuplicateKeyUpdate({
-				// Do nothing and set to itself.
-				set: { modifier: sql`${territoryConflictModifier.modifier}` },
-			});
+			.onConflictDoNothing();
 		dbConflictModifiers = (await query.getTerritoryConflictModifiers()).results;
 	}
 
@@ -144,8 +140,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	let returnedIds = await db
 		.insert(territoryConflict)
 		.values(transformedConflicts)
-		.onDuplicateKeyUpdate({ set: { id: sql`${territoryConflict.id}` } })
-		.$returningId();
+		.onConflictDoNothing()
+		.returning({ id: territoryConflict.id });
 	// console.log("returnedIds: ", returnedIds);
 	// console.log("conflictModifierPairs: ", conflictModifierPairs);
 
@@ -171,9 +167,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		await db
 			.insert(territoryConflictModifierPair)
 			.values(tranformedConflictModifierPairs)
-			.onDuplicateKeyUpdate({
-				set: { conflictId: sql`${territoryConflictModifierPair.conflictId}` },
-			});
+			.onConflictDoNothing();
 	}
 	return json({ success: true });
 };
