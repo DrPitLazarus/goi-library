@@ -5,6 +5,7 @@ import { clan, factionLeader, player, schema } from './schema';
 import postgres from 'postgres';
 import { asc, count, desc, eq, or, inArray, ilike, sum, sql } from 'drizzle-orm';
 import { alias, type PgColumn } from 'drizzle-orm/pg-core';
+import { getLatestWorldLocations } from '../server-config';
 
 const dbUrl = dev ? env.DB_URL_DEV : env.DB_URL_PROD;
 if (!building && !dbUrl) {
@@ -608,6 +609,12 @@ export const getTerritoryConflictModifiersByConflictId = async (conflictIds: num
 
 export const getEntityWorldLocations = async () => {
 	console.time('getEntityWorldLocations');
+	const versionedLocations = await getLatestWorldLocations();
+	if (versionedLocations && versionedLocations.length > 0) {
+		console.timeEnd('getEntityWorldLocations');
+		return { success: true, results: [{ json: versionedLocations }] };
+	}
+
 	const results = await db
 		.select({ json: sql`${schema.cachedRepository.json}->'Muse.Goi2.Entity.WorldLocation'` })
 		.from(schema.cachedRepository)

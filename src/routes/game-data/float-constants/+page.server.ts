@@ -8,10 +8,7 @@ import {
 export const load = (async ({ url }) => {
 	const title = 'Float Constants';
 	const serverConfig = await resolveServerConfigVersion(url);
-	const isInitialVersion =
-		serverConfig.versions.length > 0 &&
-		serverConfig.selectedVersion?.id ===
-			serverConfig.versions[serverConfig.versions.length - 1].id;
+	const isInitialVersion = serverConfig.isInitialVersion;
 
 	const rawFloatConstants = serverConfig.selectedVersion
 		? await getFloatConstantsForVersion(serverConfig.selectedVersion.id)

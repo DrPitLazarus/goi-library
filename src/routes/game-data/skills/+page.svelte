@@ -1,11 +1,44 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Badge } from '$lib/components/ui/badge';
+	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
 	let { data } = $props();
+
+	let addedCount = $derived(
+		data.skillConfig.filter((row) => row.changeType === 'added').length,
+	);
+	let modifiedCount = $derived(
+		data.skillConfig.filter((row) => row.changeType === 'modified').length,
+	);
+	let removedCount = $derived(data.removedSkills.length);
+	let changeSummaryParts = $derived(
+		[
+			addedCount > 0 ? `${addedCount} added` : null,
+			modifiedCount > 0 ? `${modifiedCount} modified` : null,
+			removedCount > 0 ? `${removedCount} removed` : null,
+		].filter((part): part is string => part !== null),
+	);
 </script>
 
 <h1>{page.data.title}</h1>
 
 <p>All skills.</p>
+
+<ServerConfigVersionSelect
+	versions={data.serverConfig.versions}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>
+
+{#if data.serverConfig.selectedVersion}
+	<p class="text-muted-foreground mb-3 text-sm">
+		{data.skillConfig.length.toLocaleString()} items
+		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
+			— {changeSummaryParts.join(', ')} in this version
+		{/if}
+	</p>
+{/if}
+
 {#if data.skillConfig.length > 0}
 	{#each data.skillConfig as skill}
 		{@const effects = data.effects.filter(
@@ -18,7 +51,16 @@
 			<table class="w-full">
 				<thead>
 					<tr>
-						<th><h3>{skill.nameEn.length === 0 ? skill.name : skill.nameEn}</h3></th>
+						<th>
+							<h3 class="inline">
+								{skill.nameEn.length === 0 ? skill.name : skill.nameEn}
+							</h3>
+							{#if skill.changeType === 'added'}
+								<Badge class="ml-2">Added</Badge>
+							{:else if skill.changeType === 'modified'}
+								<Badge variant="secondary" class="ml-2">Modified</Badge>
+							{/if}
+						</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -94,6 +136,15 @@
 			{/if}
 		</div>
 	{/each}
+{/if}
+
+{#if data.removedSkills.length > 0}
+	<h3 class="mt-6 mb-2">Removed in this version ({data.removedSkills.length})</h3>
+	<ul class="ml-6 list-disc">
+		{#each data.removedSkills as removed}
+			<li>{removed.name} (ActivationId {removed.activationId})</li>
+		{/each}
+	</ul>
 {/if}
 
 <style>

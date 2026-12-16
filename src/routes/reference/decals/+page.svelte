@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Badge } from '$lib/components/ui/badge';
+	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
 
-	let decals = page.data.decals;
+	let { data } = $props();
+	let decals = $derived(data.decals);
+	let workshopCount = $derived(decals.filter((decal) => decal.workshop).length);
 
 	const assets = import.meta.glob('$lib/assets/items/decals/*.webp', { eager: true });
 
@@ -15,16 +19,20 @@
 
 <p>
 	Decals sorted by ID. There are {decals.length} decals,
-	{page.data.decals.filter((decal: { workshop: boolean }) => decal.workshop).length} are from the
+	{workshopCount} are from the
 	<a
 		target="_blank"
 		href="https://steamcommunity.com/workshop/browse/?appid=209080&browsesort=accepted&requiredtags%5B%5D=Decals"
 		>Steam Workshop</a
 	>.
-	<br /><i
-		>2023-12-18. Data source: cachedRepository.json. The last 3 decals don't seem to have images.</i
-	>
+	<br /><i>Some newer decals may not have images.</i>
 </p>
+
+<ServerConfigVersionSelect
+	versions={data.serverConfig.versions}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>
 
 <table>
 	{#each decals as decal}
@@ -40,7 +48,14 @@
 					/>
 				</td>
 				<td>
-					<h3 class="mt-0">{decal.name}</h3>
+					<h3 class="mt-0">
+						{decal.name}
+						{#if decal.changeType === 'added'}
+							<Badge class="ml-2">Added</Badge>
+						{:else if decal.changeType === 'modified'}
+							<Badge variant="secondary" class="ml-2">Modified</Badge>
+						{/if}
+					</h3>
 					<p>{@html decal.descriptionTextEn}</p>
 				</td>
 			</tr>

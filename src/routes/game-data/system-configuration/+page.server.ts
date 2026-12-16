@@ -1,13 +1,65 @@
 import type { PageServerLoad } from './$types';
-import { query } from '$lib/server/db';
+import {
+	getEntityChangesForVersion,
+	getSystemConfigurationForVersion,
+	resolveServerConfigVersion,
+} from '$lib/server/server-config';
 
 export const load = (async ({ url }) => {
-	let title = 'System Configuration';
-	const systemConfiguration = await query.getSystemConfiguration();
+	const title = 'System Configuration';
+	const serverConfig = await resolveServerConfigVersion(url);
+
+	const rawSystemConfiguration = serverConfig.selectedVersion
+		? await getSystemConfigurationForVersion(serverConfig.selectedVersion.id)
+		: [];
+
+	const changes =
+		serverConfig.selectedVersion && !serverConfig.isInitialVersion
+			? await getEntityChangesForVersion<{ Key: string; Value: unknown }>(
+					'SystemConfiguration',
+					serverConfig.selectedVersion.id,
+				)
+			: [];
+
+	const changesByKey = new Map<
+		string,
+		{ changeType: 'added' | 'modified'; previousValue: string | null }
+	>();
+	const removedSystemConfiguration: Array<{ key: string; previousValue: string | null }> = [];
+
+	for (const change of changes) {
+		const previousValue =
+			change.oldData && change.oldData.Value !== undefined && change.oldData.Value !== null
+				? String(change.oldData.Value)
+				: null;
+
+		if (change.changeType === 'removed') {
+			removedSystemConfiguration.push({ key: change.entityKey, previousValue });
+		} else {
+			changesByKey.set(change.entityKey, {
+				changeType: change.changeType,
+				previousValue,
+			});
+		}
+	}
+
+	removedSystemConfiguration.sort((a, b) => a.key.localeCompare(b.key));
+
+	const systemConfiguration = rawSystemConfiguration.map((row) => {
+		const change = changesByKey.get(row.key);
+		return {
+			key: row.key,
+			value: row.value,
+			changeType: (change?.changeType ?? null) as 'added' | 'modified' | null,
+			previousValue: change?.previousValue ?? null,
+		};
+	});
 
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		systemConfiguration,
+		removedSystemConfiguration,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

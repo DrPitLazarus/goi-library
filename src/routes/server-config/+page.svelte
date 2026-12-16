@@ -1,0 +1,390 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { Badge } from '$lib/components/ui/badge';
+	import { Button } from '$lib/components/ui/button';
+	import * as Card from '$lib/components/ui/card';
+	import * as Select from '$lib/components/ui/select';
+	import FieldDiffTable from '$lib/components/FieldDiffTable.svelte';
+	import { formatDate } from '$lib/shared';
+
+	let { data } = $props();
+
+	function sumCounts(counts: Record<string, number>): number {
+		return Object.values(counts).reduce((acc, n) => acc + n, 0);
+	}
+
+	function sumChanges(
+		summary: Record<string, { added: number; modified: number; removed: number }>,
+	) {
+		let added = 0;
+		let modified = 0;
+		let removed = 0;
+		for (const c of Object.values(summary)) {
+			added += c.added;
+			modified += c.modified;
+			removed += c.removed;
+		}
+		return { added, modified, removed };
+	}
+
+	function handleTypeFilterChange(value: string) {
+		const params = new URLSearchParams(page.url.searchParams);
+		if (!value || value === 'ALL') {
+			params.delete('type');
+		} else {
+			params.set('type', value);
+		}
+		void goto(params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname, {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true,
+		});
+	}
+
+	function buildExplorerUrl(
+		entityType: string,
+		entityKey: string | null,
+		versionId: number,
+	): string {
+		const params = new URLSearchParams({
+			type: entityType,
+		});
+		if (entityKey) {
+			params.set('key', entityKey);
+		}
+		if (versionId !== data.latestVersionId) {
+			params.set('v', String(versionId));
+		}
+		return `/server-config/explorer?${params.toString()}`;
+	}
+
+	let changeTypeFilter = $derived<'all' | 'added' | 'modified' | 'removed'>(data.changeTypeFilter);
+	let visibleLimit = $state(50);
+
+	$effect(() => {
+		data.selectedVersion?.id;
+		data.entityTypeFilter;
+		data.changeTypeFilter;
+		visibleLimit = 50;
+	});
+
+	function buildInspectUrl(versionId: number): string {
+		const params = new URLSearchParams();
+		if (versionId !== data.latestVersionId) {
+			params.set('v', String(versionId));
+		}
+		if (data.entityTypeFilter) {
+			params.set('type', data.entityTypeFilter);
+		}
+		if (changeTypeFilter !== 'all') {
+			params.set('changeType', changeTypeFilter);
+		}
+		return params.size > 0 ? `/server-config?${params.toString()}` : '/server-config';
+	}
+
+	function setChangeTypeFilter(next: 'all' | 'added' | 'modified' | 'removed') {
+		if (changeTypeFilter === next) return;
+		changeTypeFilter = next;
+		visibleLimit = 50;
+
+		const params = new URLSearchParams(page.url.searchParams);
+		if (next === 'all') {
+			params.delete('changeType');
+		} else {
+			params.set('changeType', next);
+		}
+		const target =
+			params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		void goto(target, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	let selectedEntityCounts = $derived(
+		data.selectedVersion
+			? Object.entries(data.selectedVersion.entityCounts).sort((a, b) => a[0].localeCompare(b[0]))
+			: [],
+	);
+
+	let addedCount = $derived(data.changelog.filter((d) => d.changeType === 'added').length);
+	let modifiedCount = $derived(data.changelog.filter((d) => d.changeType === 'modified').length);
+	let removedCount = $derived(data.changelog.filter((d) => d.changeType === 'removed').length);
+
+	let filteredChangelog = $derived(
+		changeTypeFilter === 'all'
+			? data.changelog
+			: data.changelog.filter((d) => d.changeType === changeTypeFilter),
+	);
+
+	let visibleChangelog = $derived(filteredChangelog.slice(0, visibleLimit));
+
+	function getTypeChangeCount(entityType: string): number {
+		const summary = data.selectedVersion?.changeSummary;
+		if (!summary) return 0;
+		if (entityType === 'ALL') {
+			const totals = sumChanges(summary);
+			return totals.added + totals.modified + totals.removed;
+		}
+		const c = summary[entityType];
+		return c ? c.added + c.modified + c.removed : 0;
+	}
+
+	function formatChangelogTypeLabel(entityType: string): string {
+		const count = getTypeChangeCount(entityType).toLocaleString();
+		return entityType === 'ALL' ? `All entity types (${count})` : `${entityType} (${count})`;
+	}
+
+	let changedEntityTypes = $derived(
+		data.availableEntityTypes.filter(
+			(t) => getTypeChangeCount(t) > 0 || t === data.entityTypeFilter,
+		),
+	);
+</script>
+
+<h1>{page.data.title}</h1>
+
+<div class="my-4 flex flex-wrap items-center gap-3">
+	<Button variant="outline" href="/server-config/compare">Compare Versions</Button>
+	<Button variant="outline" href="/server-config/explorer">Entity Explorer</Button>
+</div>
+
+<div class="my-4">
+	{#if data.versions.length === 0}
+		<p class="text-muted-foreground">No server config versions recorded yet.</p>
+	{:else}
+		<h2>Version History</h2>
+		<div class="overflow-x-auto">
+			<table class="w-full">
+				<thead>
+					<tr>
+						<th>Version</th>
+						<th>Label</th>
+						<th>Dataset</th>
+						<th>First Seen</th>
+						<th>Last Seen</th>
+						<th class="text-right">Entities</th>
+						<th>Changes</th>
+						<th>Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.versions as version, i (version.id)}
+						{@const totalEntities = sumCounts(version.entityCounts)}
+						{@const totals = sumChanges(version.changeSummary)}
+						{@const prevVersion = data.versions[i + 1]}
+						{@const isSelected = data.selectedVersion?.id === version.id}
+						<tr class={isSelected ? 'bg-muted/40' : ''}>
+							<td class="font-medium whitespace-nowrap">
+								v{version.id}
+								{#if version.id === data.latestVersionId}
+									<Badge class="ml-1">Latest</Badge>
+								{/if}
+							</td>
+							<td>{version.label ?? '—'}</td>
+							<td class="text-muted-foreground text-sm">{version.dataSetId ?? '—'}</td>
+							<td class="text-sm whitespace-nowrap">
+								{formatDate(new Date(version.firstSeenAt))}
+							</td>
+							<td class="text-sm whitespace-nowrap">
+								{formatDate(new Date(version.lastSeenAt))}
+							</td>
+							<td class="text-right">{totalEntities.toLocaleString()}</td>
+							<td class="text-sm whitespace-nowrap">
+								{#if i === data.versions.length - 1}
+									<span class="text-muted-foreground">Initial</span>
+								{:else}
+									<span class="text-green-600 dark:text-green-400">+{totals.added}</span>
+									/
+									<span class="text-amber-600 dark:text-amber-400">~{totals.modified}</span>
+									/
+									<span class="text-red-600 dark:text-red-400">-{totals.removed}</span>
+								{/if}
+							</td>
+							<td class="whitespace-nowrap">
+								<Button
+									variant="outline"
+									size="sm"
+									href={buildInspectUrl(version.id)}
+								>
+									Inspect
+								</Button>
+								{#if prevVersion}
+									<Button
+										variant="outline"
+										size="sm"
+										href={`/server-config/compare?from=${prevVersion.id}&to=${version.id}`}
+									>
+										Compare vs v{prevVersion.id}
+									</Button>
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+
+		{#if data.selectedVersion}
+			<h2 class="mt-8">
+				Version v{data.selectedVersion.id} Details
+				{#if data.selectedVersion.label}
+					<span class="text-muted-foreground text-base font-normal">
+						— {data.selectedVersion.label}
+					</span>
+				{/if}
+			</h2>
+
+			<div class="my-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+				{#each selectedEntityCounts as [entityType, count]}
+					<a
+						href={buildExplorerUrl(entityType, null, data.selectedVersion.id)}
+						class="block no-underline"
+					>
+						<Card.Root class="hover:bg-muted/50 p-3 transition-colors">
+							<div class="text-muted-foreground truncate text-xs">{entityType}</div>
+							<div class="text-lg font-semibold">{count.toLocaleString()}</div>
+						</Card.Root>
+					</a>
+				{/each}
+			</div>
+
+			<h3 class="mt-6">Changelog for v{data.selectedVersion.id}</h3>
+
+			{#if data.isInitialVersion}
+				<p class="text-muted-foreground text-sm">
+					This is the initial baseline snapshot. All {sumCounts(
+						data.selectedVersion.entityCounts,
+					).toLocaleString()} entities were recorded as initial state.
+				</p>
+			{:else}
+				<div class="my-3 flex flex-wrap items-center gap-3">
+					<span class="text-sm font-medium">Entity Type:</span>
+					<Select.Root
+						type="single"
+						value={data.entityTypeFilter || 'ALL'}
+						onValueChange={handleTypeFilterChange}
+					>
+						<Select.Trigger class="min-w-56">
+							{formatChangelogTypeLabel(data.entityTypeFilter || 'ALL')}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Group>
+								<Select.Item value="ALL" label={formatChangelogTypeLabel('ALL')}>
+									{formatChangelogTypeLabel('ALL')}
+								</Select.Item>
+								{#each changedEntityTypes as entityType}
+									<Select.Item value={entityType} label={formatChangelogTypeLabel(entityType)}>
+										{formatChangelogTypeLabel(entityType)}
+									</Select.Item>
+								{/each}
+							</Select.Group>
+						</Select.Content>
+					</Select.Root>
+					<div class="flex flex-wrap items-center gap-2">
+						<Button
+							variant={changeTypeFilter === 'all' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setChangeTypeFilter('all')}
+						>
+							All ({data.changelog.length.toLocaleString()})
+						</Button>
+						<Button
+							variant={changeTypeFilter === 'added' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setChangeTypeFilter('added')}
+						>
+							Added ({addedCount.toLocaleString()})
+						</Button>
+						<Button
+							variant={changeTypeFilter === 'modified' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setChangeTypeFilter('modified')}
+						>
+							Modified ({modifiedCount.toLocaleString()})
+						</Button>
+						<Button
+							variant={changeTypeFilter === 'removed' ? 'default' : 'outline'}
+							size="sm"
+							onclick={() => setChangeTypeFilter('removed')}
+						>
+							Removed ({removedCount.toLocaleString()})
+						</Button>
+					</div>
+					<span class="text-muted-foreground text-sm">
+						Showing {visibleChangelog.length.toLocaleString()} of {filteredChangelog.length.toLocaleString()}
+						changes
+					</span>
+				</div>
+
+				{#if filteredChangelog.length === 0}
+					<p class="text-muted-foreground text-sm">No changes match this filter.</p>
+				{:else}
+					<div class="space-y-3">
+						{#each visibleChangelog as diff (`${diff.entityType}:${diff.entityKey}`)}
+							{@const explorerUrl = buildExplorerUrl(
+								diff.entityType,
+								diff.entityKey,
+								data.selectedVersion.id,
+							)}
+							<Card.Root class="p-4">
+								<div class="flex flex-wrap items-center gap-2">
+									<Badge
+										variant={diff.changeType === 'added'
+											? 'default'
+											: diff.changeType === 'removed'
+												? 'destructive'
+												: 'secondary'}
+									>
+										{diff.changeType}
+									</Badge>
+									<a href={explorerUrl} class="font-mono text-sm font-semibold hover:underline">
+										{diff.entityType}.{diff.entityKey}
+									</a>
+									{#if diff.displayName}
+										<span class="text-muted-foreground text-sm">({diff.displayName})</span>
+									{/if}
+									<Button variant="outline" size="sm" class="ml-auto" href={explorerUrl}>
+										View entity
+									</Button>
+								</div>
+
+								{#if diff.changeType === 'modified' && diff.fieldDiffs.length > 0}
+									<FieldDiffTable diffs={diff.fieldDiffs} oldLabel="Old" newLabel="New" />
+								{/if}
+							</Card.Root>
+						{/each}
+					</div>
+
+					{#if filteredChangelog.length > visibleLimit}
+						<div class="mt-4 flex flex-wrap items-center gap-2">
+							<Button variant="outline" size="sm" onclick={() => (visibleLimit += 50)}>
+								Show 50 more ({(filteredChangelog.length - visibleLimit).toLocaleString()} remaining)
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								onclick={() => (visibleLimit = filteredChangelog.length)}
+							>
+								Show all ({filteredChangelog.length.toLocaleString()})
+							</Button>
+						</div>
+					{/if}
+				{/if}
+			{/if}
+		{/if}
+	{/if}
+</div>
+
+<style>
+	@reference 'tailwindcss';
+
+	table {
+		& thead th {
+			text-align: left;
+			border-bottom: 1px solid var(--color-goiyellow-header);
+			padding: 0.35rem 0.5rem;
+		}
+		& tbody td {
+			padding: 0.35rem 0.5rem;
+		}
+	}
+</style>

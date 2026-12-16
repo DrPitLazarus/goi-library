@@ -1,48 +1,76 @@
 import type { PageServerLoad } from './$types';
-import cachedRepositoryJson from '$lib/data/cachedRepository.json';
-
-type Item = {
-	Type: string;
-	Name: string;
-	TitleText?: { En?: string };
-};
-
-type AvatarClassSetting = {
-	Titles: { Class: string; TitleText: { En: string } }[];
-};
-
-type CachedRepository = {
-	'Muse.Goi2.Entity.Item': Item[];
-	'Muse.Goi2.Entity.AvatarClassSetting': AvatarClassSetting[];
-};
-
-const cachedRepository = cachedRepositoryJson as CachedRepository;
-
-let titles = cachedRepository['Muse.Goi2.Entity.Item']
-	.filter((item) => item.Type === 'TITLE')
-	.map((item) => {
-		return {
-			name: item.Name,
-			titleTextEn: item.TitleText?.En || '',
-		};
-	});
-
-let titlesClass = [];
-let titlesClassSet = new Set();
-for (let avatarClass of cachedRepository['Muse.Goi2.Entity.AvatarClassSetting']) {
-	for (let classTitle of avatarClass.Titles) {
-		if (titlesClassSet.has(classTitle.TitleText.En)) continue;
-		titlesClassSet.add(classTitle.TitleText.En);
-		titlesClass.push({ class: classTitle.Class, title: classTitle.TitleText.En });
-	}
-}
+import {
+	getAvatarClassSettingsForVersion,
+	getEntityChangesForVersion,
+	getItemsForVersion,
+	resolveServerConfigVersion,
+} from '$lib/server/server-config';
 
 export const load = (async ({ url }) => {
-	let title = 'Titles';
+	const title = 'Titles';
+	const serverConfig = await resolveServerConfigVersion(url);
+
+	const [items, avatarClasses, itemChanges, classChanges] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsForVersion(serverConfig.selectedVersion.id),
+				getAvatarClassSettingsForVersion(serverConfig.selectedVersion.id),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangesForVersion('Item', serverConfig.selectedVersion.id),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangesForVersion('AvatarClassSetting', serverConfig.selectedVersion.id),
+			])
+		: [[], [], [], []];
+
+	const itemChangesById = new Map<string, 'added' | 'modified'>();
+	for (const change of itemChanges) {
+		if (change.changeType !== 'removed') {
+			itemChangesById.set(change.entityKey, change.changeType);
+		}
+	}
+
+	const classChangesByKey = new Map<string, 'added' | 'modified'>();
+	for (const change of classChanges) {
+		if (change.changeType !== 'removed') {
+			classChangesByKey.set(change.entityKey, change.changeType);
+		}
+	}
+
+	const titles = items
+		.filter((item) => item.Type === 'TITLE')
+		.map((item) => ({
+			id: item.Id,
+			name: item.Name,
+			titleTextEn: item.TitleText?.En || '',
+			changeType: itemChangesById.get(String(item.Id)) ?? null,
+		}));
+
+	const titlesClass: Array<{
+		class: string;
+		title: string;
+		changeType: 'added' | 'modified' | null;
+	}> = [];
+	const titlesClassSet = new Set<string>();
+	for (const avatarClass of avatarClasses) {
+		const classChangeType = classChangesByKey.get(avatarClass.Class) ?? null;
+		for (const classTitle of avatarClass.Titles ?? []) {
+			const titleText = classTitle.TitleText?.En || '';
+			if (!titleText || titlesClassSet.has(titleText)) continue;
+			titlesClassSet.add(titleText);
+			titlesClass.push({
+				class: classTitle.Class,
+				title: titleText,
+				changeType: classChangeType,
+			});
+		}
+	}
+
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		titles,
 		titlesClass,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

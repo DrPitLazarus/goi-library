@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { Badge } from '$lib/components/ui/badge';
+	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
 
-	let figureheads = page.data.figureheads;
+	let { data } = $props();
+	let figureheads = $derived(data.figureheads);
 
 	const assets = import.meta.glob('$lib/assets/items/figureheads/*.webp', { eager: true });
 
@@ -13,11 +16,13 @@
 
 <h1>{page.data.title}</h1>
 
-<p>
-	Figureheads sorted by ID. There are {figureheads.length} figureheads.
-	<br />
-	<i>2023-12-19. Data source: cachedRepository.json.</i>
-</p>
+<p>Figureheads sorted by ID. There are {figureheads.length} figureheads.</p>
+
+<ServerConfigVersionSelect
+	versions={data.serverConfig.versions}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>
 
 <table>
 	{#each figureheads as figurehead}
@@ -33,7 +38,14 @@
 					/>
 				</td>
 				<td>
-					<h3 class="mt-0">{figurehead.name}</h3>
+					<h3 class="mt-0">
+						{figurehead.name}
+						{#if figurehead.changeType === 'added'}
+							<Badge class="ml-2">Added</Badge>
+						{:else if figurehead.changeType === 'modified'}
+							<Badge variant="secondary" class="ml-2">Modified</Badge>
+						{/if}
+					</h3>
 					<p>{figurehead.descriptionTextEn}</p>
 				</td>
 			</tr>
@@ -43,7 +55,6 @@
 
 <style>
 	table img {
-		/* height: 175px; */
 		min-width: 175px;
 	}
 </style>
