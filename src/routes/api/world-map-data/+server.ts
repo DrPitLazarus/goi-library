@@ -170,6 +170,7 @@ export const POST: RequestHandler = async ({ request }) => {
 						updatedAt: sql`now()`,
 						startTime: sql`excluded.start_time`,
 						completeTime: sql`excluded.complete_time`,
+						endTime: sql`excluded.end_time`,
 						completedFactions: sql`excluded.completed_factions`,
 						progress: sql`excluded.progress`,
 						progressHistory: sql`excluded.progress_history`,
