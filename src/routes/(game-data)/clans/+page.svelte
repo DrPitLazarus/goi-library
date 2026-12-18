@@ -98,7 +98,7 @@
 			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
 				{#each data.clans.results as clan}
 					<div class="mt-2">
-						<a href="./clans/{clan.id}">
+						<a href="/clans/{clan.id}">
 							<p class="m-0! text-xl">[{clan.tag}] {clan.name}</p>
 							<p class="m-0!">
 								{clan.memberCount.toLocaleString()} members

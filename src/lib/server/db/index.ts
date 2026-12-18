@@ -164,15 +164,13 @@ export const getDifficultyLevelsModifiers = async () => {
 };
 
 export const getClanList = async (
-	page: number,
+	rawPage: number,
 	search: string = '',
 	sort: string = 'commendations-desc',
 ) => {
 	console.time('getClanList');
 	const itemsPerPage = 25;
-	if (isNaN(page)) {
-		return { success: false, message: 'Not a number!' };
-	}
+	const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
 
 	// Sort logic
 	const sortColumns: { [key: string]: PgColumn } = {
@@ -240,9 +238,14 @@ export const getClan = async (id: number) => {
 	return { success: true, results };
 };
 
-export const getPlayerList = async (page: number, search: string = '', sort: string = 'id') => {
+export const getPlayerList = async (
+	rawPage: number,
+	search: string = '',
+	sort: string = 'id',
+) => {
 	console.time('getPlayerList');
 	const itemsPerPage = 25;
+	const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
 
 	// Sort logic. Key name here is shown in the url.
 	const sortColumns: { [key: string]: PgColumn | any } = {
@@ -252,7 +255,7 @@ export const getPlayerList = async (page: number, search: string = '', sort: str
 		totalPlayTime: player.playedTimeTotal,
 		totalLevels: player.ranksTotal,
 	};
-	const sortColumn = sortColumns[sort.replace('-desc', '')] ?? sortColumns[0];
+	const sortColumn = sortColumns[sort.replace('-desc', '')] ?? player.id;
 	const sortObject = sort.includes('-desc') ? desc(sortColumn) : asc(sortColumn);
 
 	// Build queries

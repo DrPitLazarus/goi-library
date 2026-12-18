@@ -7,15 +7,21 @@
 
 	let { data } = $props();
 	let title = $derived(page.data.title);
-	let updatedAt = $derived(page.data.worldEvents.results[0].updatedAt);
+	let updatedAt = $derived(data.worldEvents.results[0]?.updatedAt ?? null);
 </script>
 
 <h1>{title}</h1>
 
+{#if data.worldEvents.results.length === 0}
+	<p class="text-muted-foreground">No world map missions recorded yet.</p>
+{:else}
 <p>
 	Displays world map missions and their status. There are {data.worldEvents.results.length} missions;
-	ordered by active first, newest completion time, then newest start time. <br />
-	Updated {timeAgo(updatedAt)} ({formatDate(updatedAt)}).
+	ordered by active first, newest completion time, then newest start time.
+	{#if updatedAt}
+		<br />
+		Updated {timeAgo(updatedAt)} ({formatDate(updatedAt)}).
+	{/if}
 </p>
 
 <Card.Root id="mission-card" class="my-4">
@@ -122,6 +128,7 @@
 		{/each}
 	</Card.Content>
 </Card.Root>
+{/if}
 
 <style>
 	@reference '$lib/../app.css';

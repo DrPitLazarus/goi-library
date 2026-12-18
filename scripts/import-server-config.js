@@ -9,6 +9,7 @@ function parseArgs(argv) {
 		label: null,
 		date: null,
 		submitterId: null,
+		apiKey: process.env.DATAKIT_API_KEY || null,
 	};
 
 	for (let i = 0; i < argv.length; i++) {
@@ -21,6 +22,8 @@ function parseArgs(argv) {
 			args.date = argv[++i];
 		} else if (arg === '--submitter-id' && i + 1 < argv.length) {
 			args.submitterId = argv[++i];
+		} else if (arg === '--api-key' && i + 1 < argv.length) {
+			args.apiKey = argv[++i];
 		} else if (!arg.startsWith('--') && !args.file) {
 			args.file = arg;
 		} else {
@@ -31,7 +34,7 @@ function parseArgs(argv) {
 
 	if (!args.file) {
 		console.error(
-			'Usage: node scripts/import-server-config.js <path-to-json> [--url <endpoint>] [--label <text>] [--date <iso-date>] [--submitter-id <int>]',
+			'Usage: node scripts/import-server-config.js <path-to-json> [--url <endpoint>] [--label <text>] [--date <iso-date>] [--submitter-id <int>] [--api-key <key>]',
 		);
 		process.exit(1);
 	}
@@ -51,6 +54,7 @@ const headers = {
 if (args.label) headers['X-Label'] = args.label;
 if (args.date) headers['X-Seen-At'] = args.date;
 if (args.submitterId) headers['X-Submitter-Id'] = args.submitterId;
+if (args.apiKey) headers['X-Api-Key'] = args.apiKey;
 
 console.log(
 	`Uploading ${filePath} (${rawBytes.length} bytes -> ${gzipped.length} bytes gzipped) to ${args.url}...`,

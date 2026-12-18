@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { factionNames, formatDuration, formatLevels, timeAgo } from '$lib/shared';
+	import { factionNames, formatDuration, formatLevels, parsePlayerName, timeAgo } from '$lib/shared';
 
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -115,9 +115,9 @@
 			<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
 				{#each data.players.results as player}
 					<div class="mt-2">
-						<a href="./players/{player.id}">
+						<a href="/players/{player.id}">
 							<p class="m-0! text-xl">
-								{displayFactionTag(player.clanTag)}{player.name.slice(0, -5)}
+								{displayFactionTag(player.clanTag)}{parsePlayerName(player.name).displayName}
 							</p>
 							<p class="m-0!">
 								{displayPlayerSubtitle(player)}

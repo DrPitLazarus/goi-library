@@ -1,29 +1,71 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import {
+	isFiniteNumber,
+	isNonEmptyString,
+	isRecord,
+	isSafeInt,
+	parseJsonBody,
+	parseOptionalInt,
+	parseValidDate,
+} from '$lib/server/api-security';
 import { player } from '$lib/server/db/schema';
 import { sql } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ url }) => {
-	return json('Hi');
+export const GET: RequestHandler = async () => {
+	return json({ success: false, message: 'Method not allowed.' }, { status: 405 });
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const newJson: any = await request.json();
-	console.log(`${newJson.ClanName} ${newJson.Id} ${newJson.Name}`);
+	const parsed = await parseJsonBody(request);
+	if (!parsed.ok) return parsed.response;
+
+	const newJson = parsed.data;
+	if (!isRecord(newJson)) {
+		return json({ success: false, message: 'Invalid player payload.' }, { status: 400 });
+	}
+
+	if (
+		!isSafeInt(newJson.Id) ||
+		!isNonEmptyString(newJson.Name) ||
+		!isSafeInt(newJson.LastKnownClass) ||
+		!isSafeInt(newJson.ClanRole) ||
+		!isSafeInt(newJson.ProfilePicture) ||
+		!isSafeInt(newJson.ClanId) ||
+		!isSafeInt(newJson.TitleId) ||
+		typeof newJson.Title !== 'string' ||
+		!isSafeInt(newJson.SkirmishMatches) ||
+		!isSafeInt(newJson.AllianceMatches) ||
+		!isFiniteNumber(newJson.MatchCompletionRate) ||
+		!isSafeInt(newJson.FactionId) ||
+		!isRecord(newJson.Ranks) ||
+		!isRecord(newJson.PlayedTime) ||
+		newJson.Badges === undefined ||
+		newJson.Achievements === undefined ||
+		newJson.Appearance === undefined
+	) {
+		return json({ success: false, message: 'Missing or invalid player fields.' }, { status: 400 });
+	}
+
+	const lastOnline = parseValidDate(newJson.LastOnline);
+	const joinDate = parseValidDate(newJson.JoinDate);
+	if (!lastOnline || !joinDate) {
+		return json({ success: false, message: 'Invalid LastOnline or JoinDate.' }, { status: 400 });
+	}
+
 	const mappedJson = {
 		id: newJson.Id,
 		name: newJson.Name,
-		lastOnline: new Date(newJson.LastOnline),
+		lastOnline,
 		lastKnownClass: newJson.LastKnownClass,
 		clanRole: newJson.ClanRole,
-		isCa: newJson.IsCA,
 		profilePicture: newJson.ProfilePicture,
 		clanId: newJson.ClanId,
 		titleId: newJson.TitleId,
 		title: newJson.Title,
-		description: newJson.Description,
-		joinDate: new Date(newJson.JoinDate),
+		description: typeof newJson.Description === 'string' ? newJson.Description : null,
+		joinDate,
 		skirmishMatches: newJson.SkirmishMatches,
 		allianceMatches: newJson.AllianceMatches,
 		matchCompletionRate: newJson.MatchCompletionRate,
@@ -33,7 +75,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		badges: newJson.Badges,
 		achievements: newJson.Achievements,
 		appearance: newJson.Appearance,
+		submitterId: parseOptionalInt(newJson.SubmitterId ?? newJson.submitterId),
 	};
+
 	await db
 		.insert(player)
 		.values(mappedJson)
@@ -44,5 +88,6 @@ export const POST: RequestHandler = async ({ request }) => {
 				updatedAt: sql`now()`,
 			},
 		});
+
 	return json({ success: true });
 };

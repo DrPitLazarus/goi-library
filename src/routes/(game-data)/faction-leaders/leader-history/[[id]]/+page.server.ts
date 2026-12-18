@@ -6,7 +6,16 @@ type GetPlayersFromFactionLeaders = Awaited<ReturnType<typeof getPlayersFromFact
 
 export const load = (async ({ params, url }) => {
 	let title = 'Leader History';
-	let playerId = parseInt(params.id ?? '-1');
+	let playerId = -1;
+	if (params.id !== undefined && params.id !== '') {
+		if (!/^\d+$/.test(params.id)) {
+			error(404, 'Bad parameter.');
+		}
+		playerId = Number(params.id);
+		if (!Number.isSafeInteger(playerId)) {
+			error(404, 'Bad parameter.');
+		}
+	}
 	let history = null;
 	let stats = {
 		lifetime: {

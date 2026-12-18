@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 
 export const load = (async ({ url }) => {
-	let title = "Evadne's Ship Reports";
+	let title = "Lusse's Travels";
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],

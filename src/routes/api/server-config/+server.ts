@@ -8,6 +8,9 @@ import {
 	sha256Hex,
 } from '$lib/server/server-config';
 
+const MAX_COMPRESSED_BYTES = 15 * 1024 * 1024;
+const MAX_DECOMPRESSED_BYTES = 50 * 1024 * 1024;
+
 function parseOptionalInt(value: unknown): number | null {
 	if (value === null || value === undefined || value === '') return null;
 	const parsed = Number(value);
@@ -20,9 +23,23 @@ export const GET: RequestHandler = async () => {
 };
 
 export const POST: RequestHandler = async ({ request }) => {
+	const contentLengthHeader = request.headers.get('content-length');
+	if (contentLengthHeader) {
+		const contentLength = Number(contentLengthHeader);
+		if (Number.isFinite(contentLength) && contentLength > MAX_COMPRESSED_BYTES) {
+			return json(
+				{ success: false, message: 'Payload too large.' },
+				{ status: 413 },
+			);
+		}
+	}
+
 	const rawBuffer = Buffer.from(await request.arrayBuffer());
 	if (rawBuffer.length === 0) {
 		return json({ success: false, message: 'Empty request body.' }, { status: 400 });
+	}
+	if (rawBuffer.length > MAX_COMPRESSED_BYTES) {
+		return json({ success: false, message: 'Payload too large.' }, { status: 413 });
 	}
 
 	const contentEncoding = request.headers.get('content-encoding')?.toLowerCase() ?? '';
@@ -31,9 +48,26 @@ export const POST: RequestHandler = async ({ request }) => {
 	let jsonBuffer: Buffer;
 	try {
 		jsonBuffer =
-			contentEncoding.includes('gzip') || hasGzipMagic ? gunzipSync(rawBuffer) : rawBuffer;
-	} catch {
+			contentEncoding.includes('gzip') || hasGzipMagic
+				? gunzipSync(rawBuffer, { maxOutputLength: MAX_DECOMPRESSED_BYTES })
+				: rawBuffer;
+	} catch (err) {
+		if (
+			err !== null &&
+			typeof err === 'object' &&
+			'code' in err &&
+			(err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE'
+		) {
+			return json(
+				{ success: false, message: 'Decompressed payload too large.' },
+				{ status: 413 },
+			);
+		}
 		return json({ success: false, message: 'Failed to decompress gzip payload.' }, { status: 400 });
+	}
+
+	if (jsonBuffer.length > MAX_DECOMPRESSED_BYTES) {
+		return json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
 	}
 
 	const computedRawHash = sha256Hex(jsonBuffer);

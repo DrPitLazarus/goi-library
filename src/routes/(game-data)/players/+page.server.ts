@@ -3,7 +3,8 @@ import type { PageServerLoad } from './$types';
 
 export const load = (async ({ url }) => {
 	let title = 'Players';
-	const page = parseInt(url.searchParams.get('page') ?? '1');
+	const rawPage = url.searchParams.get('page');
+	const page = rawPage && /^[1-9]\d*$/.test(rawPage) ? Number(rawPage) : 1;
 	const search = url.searchParams.get('search') || '';
 	const sort = url.searchParams.get('sort') || 'totalPlayTime-desc';
 

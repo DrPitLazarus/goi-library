@@ -18,6 +18,12 @@
 			removedCount > 0 ? `${removedCount} removed` : null,
 		].filter((part): part is string => part !== null),
 	);
+
+	function formatParamValue(raw: string): string {
+		const trimmed = raw.trim();
+		const num = Number(trimmed);
+		return trimmed !== '' && Number.isFinite(num) ? num.toFixed(2) : raw;
+	}
 </script>
 
 <h1>{page.data.title}</h1>
@@ -128,7 +134,7 @@
 						{#each params as param}
 							<tr>
 								<td>{param.key}</td>
-								<td class="text-right">{parseFloat(param.value).toFixed(2)}</td>
+								<td class="text-right">{formatParamValue(param.value)}</td>
 							</tr>
 						{/each}
 					</tbody>

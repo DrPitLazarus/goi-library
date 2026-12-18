@@ -1,23 +1,54 @@
 import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
-import { db, getFactionLeaderLastSubmissionId, getFactionLeaders } from '$lib/server/db';
+import { db } from '$lib/server/db';
+import {
+	INGEST_LOCK_IDS,
+	isNonEmptyString,
+	isRecord,
+	isSafeInt,
+	parseJsonBody,
+	parseOptionalInt,
+} from '$lib/server/api-security';
 import { factionLeader } from '$lib/server/db/schema';
-import { sql } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 
-export const GET: RequestHandler = async ({ url }) => {
-	return json('Hi');
+export const GET: RequestHandler = async () => {
+	return json({ success: false, message: 'Method not allowed.' }, { status: 405 });
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const newJson: any = await request.json();
-	if (!Object.keys(newJson).includes('factions')) {
-		return json({ success: false, message: 'Error. Missing expected keys.' });
+	const parsed = await parseJsonBody(request);
+	if (!parsed.ok) return parsed.response;
+
+	const body = parsed.data;
+	if (!isRecord(body) || !Array.isArray(body.factions)) {
+		return json({ success: false, message: 'Error. Missing expected keys.' }, { status: 400 });
 	}
 
-	let transformedRawJson: any = [];
-	for (const faction of newJson.factions) {
+	const submitterId = parseOptionalInt(body.submitterId);
+	const transformedRawJson: Array<{
+		factionId: number;
+		rank: number;
+		userId: number;
+		userName: string;
+		efforts: number;
+	}> = [];
+
+	for (const faction of body.factions) {
+		if (!isRecord(faction) || !isSafeInt(faction.FactionId) || !Array.isArray(faction.PastLeaders)) {
+			return json({ success: false, message: 'Invalid faction leader entry.' }, { status: 400 });
+		}
 		for (const leader of faction.PastLeaders) {
+			if (
+				!isRecord(leader) ||
+				!isSafeInt(leader.Rank) ||
+				!isSafeInt(leader.UserId) ||
+				!isNonEmptyString(leader.UserName) ||
+				!isSafeInt(leader.Efforts)
+			) {
+				return json({ success: false, message: 'Invalid leader entry.' }, { status: 400 });
+			}
 			transformedRawJson.push({
 				factionId: faction.FactionId,
 				rank: leader.Rank,
@@ -28,28 +59,45 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 	}
 
-	const lastSubmissionId = (await getFactionLeaderLastSubmissionId()).results[0].submissionId;
-	const lastLeaders = (await getFactionLeaders(lastSubmissionId)).results.map((leader) => {
-		const { factionId, rank, userId, userName, efforts } = leader;
-		return {
-			factionId,
-			rank,
-			userId,
-			userName,
-			efforts,
-		};
-	});
-	if (isEqual(transformedRawJson, lastLeaders)) {
-		return json({ success: true, message: 'Current. Database not updated.' });
+	if (transformedRawJson.length === 0) {
+		return json({ success: false, message: 'No faction leaders provided.' }, { status: 400 });
 	}
-	// Add the submission ID to the input data.
-	transformedRawJson = transformedRawJson.map((leader: any) => ({
-		submissionId: lastSubmissionId + 1,
-		...leader,
-	}));
-	await db
-		.insert(factionLeader)
-		.values(transformedRawJson)
-		.onConflictDoUpdate({ target: factionLeader.id, set: { updatedAt: sql`now()` } });
-	return json({ success: true });
+
+	const result = await db.transaction(async (tx) => {
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(${INGEST_LOCK_IDS.FACTION_LEADERS})`);
+
+		const [lastRow] = await tx
+			.select({ submissionId: factionLeader.submissionId })
+			.from(factionLeader)
+			.orderBy(desc(factionLeader.submissionId))
+			.limit(1);
+		const lastSubmissionId = lastRow?.submissionId ?? 0;
+
+		const lastLeaderRows = await tx
+			.select({
+				factionId: factionLeader.factionId,
+				rank: factionLeader.rank,
+				userId: factionLeader.userId,
+				userName: factionLeader.userName,
+				efforts: factionLeader.efforts,
+			})
+			.from(factionLeader)
+			.where(eq(factionLeader.submissionId, lastSubmissionId))
+			.orderBy(asc(factionLeader.factionId), asc(factionLeader.rank));
+
+		if (isEqual(transformedRawJson, lastLeaderRows)) {
+			return { success: true, message: 'Current. Database not updated.' };
+		}
+
+		const rowsToInsert = transformedRawJson.map((leader) => ({
+			submissionId: lastSubmissionId + 1,
+			submitterId,
+			...leader,
+		}));
+
+		await tx.insert(factionLeader).values(rowsToInsert);
+		return { success: true };
+	});
+
+	return json(result);
 };

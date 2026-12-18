@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
+	import SafeFormattedText from '$lib/components/SafeFormattedText.svelte';
 	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
@@ -51,7 +52,7 @@
 							<Badge variant="secondary" class="ml-2">Modified</Badge>
 						{/if}
 					</h3>
-					<p>{@html profilePicture.descriptionTextEn}</p>
+					<p><SafeFormattedText text={profilePicture.descriptionTextEn} /></p>
 				</td>
 			</tr>
 		</tbody>

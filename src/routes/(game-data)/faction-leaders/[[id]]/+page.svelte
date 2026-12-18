@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { sub, isBefore } from 'date-fns';
-	import { factionNames, formatDate, timeAgo } from '$lib/shared';
+	import { factionNames, formatDate, parsePlayerName, timeAgo } from '$lib/shared';
 	import slug from 'slug';
 	import * as Card from '$lib/components/ui/card';
 	import * as Table from '$lib/components/ui/table';
@@ -102,7 +102,7 @@
 												{leader.rank}
 											</Table.Cell>
 											<Table.Cell class="p-2">
-												<a href="/players/{leader.userId}">{leader.userName.replace(' [PC]', '')}</a
+												<a href="/players/{leader.userId}">{parsePlayerName(leader.userName).displayName}</a
 												>
 											</Table.Cell>
 											<Table.Cell class="p-2 text-right">
