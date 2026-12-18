@@ -3,23 +3,25 @@ import {
 	getEntityChangesForVersion,
 	getTextForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Text';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const rawText = serverConfig.selectedVersion
-		? await getTextForVersion(serverConfig.selectedVersion.id)
-		: [];
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion<{ Id: number; Key?: string; En?: string }>(
-					'Text',
-					serverConfig.selectedVersion.id,
-				)
-			: [];
+	const [rawText, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getTextForVersion(serverConfig.selectedVersion.id),
+				!serverConfig.isInitialVersion
+					? getEntityChangesForVersion<{ Id: number; Key?: string; En?: string }>(
+							'Text',
+							serverConfig.selectedVersion.id,
+						)
+					: Promise.resolve([]),
+			])
+		: [[], []];
 
 	const changesByKey = new Map<
 		string,

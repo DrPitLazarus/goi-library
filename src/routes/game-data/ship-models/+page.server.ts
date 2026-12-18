@@ -3,11 +3,13 @@ import {
 	getEntityChangeSummaryForVersion,
 	getShipModelsForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Ship Models';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
 	const selectedVersionId = serverConfig.selectedVersion?.id ?? null;
 	const isLatestVersion =

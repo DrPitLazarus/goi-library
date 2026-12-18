@@ -1,25 +1,27 @@
 import type { PageServerLoad } from './$types';
 import {
 	getAvatarClassSettingsForVersion,
-	getEntityChangesForVersion,
-	getItemsForVersion,
+	getEntityChangeTypesForVersion,
+	getItemsByTypeForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Titles';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
 	const [items, avatarClasses, itemChanges, classChanges] = serverConfig.selectedVersion
 		? await Promise.all([
-				getItemsForVersion(serverConfig.selectedVersion.id),
+				getItemsByTypeForVersion(serverConfig.selectedVersion.id, 'TITLE'),
 				getAvatarClassSettingsForVersion(serverConfig.selectedVersion.id),
 				serverConfig.isInitialVersion
 					? Promise.resolve([])
-					: getEntityChangesForVersion('Item', serverConfig.selectedVersion.id),
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
 				serverConfig.isInitialVersion
 					? Promise.resolve([])
-					: getEntityChangesForVersion('AvatarClassSetting', serverConfig.selectedVersion.id),
+					: getEntityChangeTypesForVersion('AvatarClassSetting', serverConfig.selectedVersion.id),
 			])
 		: [[], [], [], []];
 
@@ -37,14 +39,12 @@ export const load = (async ({ url }) => {
 		}
 	}
 
-	const titles = items
-		.filter((item) => item.Type === 'TITLE')
-		.map((item) => ({
-			id: item.Id,
-			name: item.Name,
-			titleTextEn: item.TitleText?.En || '',
-			changeType: itemChangesById.get(String(item.Id)) ?? null,
-		}));
+	const titles = items.map((item) => ({
+		id: item.Id,
+		name: item.Name,
+		titleTextEn: item.TitleText?.En || '',
+		changeType: itemChangesById.get(String(item.Id)) ?? null,
+	}));
 
 	const titlesClass: Array<{
 		class: string;

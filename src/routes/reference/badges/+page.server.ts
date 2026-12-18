@@ -1,22 +1,24 @@
 import type { PageServerLoad } from './$types';
 import {
-	getEntityChangesForVersion,
-	getItemsForVersion,
+	getEntityChangeTypesForVersion,
+	getItemsByTypeForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Badges';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const items = serverConfig.selectedVersion
-		? await getItemsForVersion(serverConfig.selectedVersion.id)
-		: [];
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion('Item', serverConfig.selectedVersion.id)
-			: [];
+	const [items, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsByTypeForVersion(serverConfig.selectedVersion.id, 'BADGE'),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
 	const changesById = new Map<string, 'added' | 'modified'>();
 	for (const change of changes) {
@@ -25,15 +27,13 @@ export const load = (async ({ url }) => {
 		}
 	}
 
-	const badges = items
-		.filter((item) => item.Type === 'BADGE')
-		.map((item) => ({
-			name: item.Name,
-			nameTextEn: item.NameText?.En || '',
-			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.Id,
-			changeType: changesById.get(String(item.Id)) ?? null,
-		}));
+	const badges = items.map((item) => ({
+		name: item.Name,
+		nameTextEn: item.NameText?.En || '',
+		descriptionTextEn: item.DescriptionText?.En || 'No description.',
+		id: item.Id,
+		changeType: changesById.get(String(item.Id)) ?? null,
+	}));
 
 	return {
 		title,

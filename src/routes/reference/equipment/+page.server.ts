@@ -1,22 +1,24 @@
 import type { PageServerLoad } from './$types';
 import {
-	getEntityChangesForVersion,
+	getEntityChangeTypesForVersion,
 	getSkillConfigsRawForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Equipment';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const skills = serverConfig.selectedVersion
-		? await getSkillConfigsRawForVersion(serverConfig.selectedVersion.id)
-		: [];
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion('SkillConfig', serverConfig.selectedVersion.id)
-			: [];
+	const [skills, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getSkillConfigsRawForVersion(serverConfig.selectedVersion.id),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('SkillConfig', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
 	const changesById = new Map<string, 'added' | 'modified'>();
 	for (const change of changes) {

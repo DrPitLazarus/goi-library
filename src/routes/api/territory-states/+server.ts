@@ -7,10 +7,22 @@ import {
 	isSafeInt,
 	parseJsonBody,
 	parseOptionalInt,
+	parseValidDate,
 } from '$lib/server/api-security';
 import { territoryState } from '$lib/server/db/schema';
-import { asc, between, desc, eq, sql } from 'drizzle-orm';
+import { asc, between, desc, eq, gte, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
+
+const WARS: Record<string, { start: Date; end: Date | null }> = {
+	'2025-04-30': {
+		start: new Date('2025-04-30T00:00:00Z'),
+		end: new Date('2025-05-30T23:59:59Z'),
+	},
+	'2026-11-05': {
+		start: new Date('2026-11-05T00:00:00Z'),
+		end: null,
+	},
+};
 
 type TerritoryStateRow = {
 	factionId: number;
@@ -24,49 +36,94 @@ export const GET: RequestHandler = async ({ url }) => {
 			.submissionId;
 		const lastStates = await query.getTerritoryStates(lastSubmissionId);
 		return json(lastStates);
-	} else if (
-		url.searchParams.get('war') === '2025-04-30' &&
-		url.searchParams.get('get') === 'sids'
-	) {
-		const results = await db
-			.selectDistinct({
-				day: sql`date(${territoryState.createdAt} AT TIME ZONE 'UTC')`,
-				createdAt: territoryState.createdAt,
-				submissionId: territoryState.submissionId,
-			})
-			.from(territoryState)
-			.where(
-				between(
-					territoryState.createdAt,
-					new Date('2025-04-30 00:00:00Z'),
-					new Date('2025-05-30 23:59:59Z'),
-				),
-			);
-		return json({ success: true, results });
-	} else if (
-		url.searchParams.get('war') === '2025-04-30' &&
-		url.searchParams.get('get') === 'all'
-	) {
-		const results = await db
-			.select({
-				createdAt: territoryState.createdAt,
-				submissionId: territoryState.submissionId,
-				territoryId: territoryState.territoryId,
-				factionId: territoryState.factionId,
-				allianceId: territoryState.allianceId,
-			})
-			.from(territoryState)
-			.where(
-				between(
-					territoryState.createdAt,
-					new Date('2025-04-30 00:00:00Z'),
-					new Date('2025-05-30 23:59:59Z'),
-				),
-			);
-		return json({ success: true, results });
-	} else if (url.searchParams.get('sid')) {
-		const submissionId = Number.parseInt(url.searchParams.get('sid') ?? '-1');
-		if (isNaN(submissionId) || submissionId <= -1) return json(null);
+	}
+
+	const getParam = url.searchParams.get('get');
+	if (getParam === 'wars') {
+		return json({
+			success: true,
+			wars: Object.entries(WARS).map(([id, w]) => ({
+				id,
+				start: w.start.toISOString(),
+				end: w.end?.toISOString() ?? null,
+			})),
+		});
+	}
+
+	const warId = url.searchParams.get('war');
+	const fromParam = url.searchParams.get('from');
+	const toParam = url.searchParams.get('to');
+
+	if (warId !== null || fromParam !== null) {
+		let start: Date;
+		let end: Date | null = null;
+
+		if (warId !== null) {
+			const war = WARS[warId];
+			if (!war) {
+				return json({ success: false, message: 'Unknown war ID.' }, { status: 404 });
+			}
+			start = war.start;
+			end = war.end;
+		} else {
+			const parsedFrom = parseValidDate(fromParam);
+			if (!parsedFrom) {
+				return json({ success: false, message: 'Invalid "from" date.' }, { status: 400 });
+			}
+			start = parsedFrom;
+			if (toParam !== null && toParam !== '') {
+				const parsedTo = parseValidDate(toParam);
+				if (!parsedTo) {
+					return json({ success: false, message: 'Invalid "to" date.' }, { status: 400 });
+				}
+				end = parsedTo;
+			}
+		}
+
+		const rangeCondition = end
+			? between(territoryState.createdAt, start, end)
+			: gte(territoryState.createdAt, start);
+
+		if (getParam === 'sids') {
+			const results = await db
+				.selectDistinct({
+					day: sql`date(${territoryState.createdAt} AT TIME ZONE 'UTC')`,
+					createdAt: territoryState.createdAt,
+					submissionId: territoryState.submissionId,
+				})
+				.from(territoryState)
+				.where(rangeCondition)
+				.orderBy(asc(territoryState.submissionId));
+			return json({ success: true, results });
+		}
+
+		if (getParam === 'all') {
+			const results = await db
+				.select({
+					createdAt: territoryState.createdAt,
+					submissionId: territoryState.submissionId,
+					territoryId: territoryState.territoryId,
+					factionId: territoryState.factionId,
+					allianceId: territoryState.allianceId,
+				})
+				.from(territoryState)
+				.where(rangeCondition)
+				.orderBy(asc(territoryState.submissionId));
+			return json({ success: true, results });
+		}
+
+		return json({ success: false, message: 'Invalid "get" parameter.' }, { status: 400 });
+	}
+
+	const sidParam = url.searchParams.get('sid');
+	if (sidParam !== null) {
+		if (!/^\d+$/.test(sidParam)) {
+			return json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+		}
+		const submissionId = Number(sidParam);
+		if (!Number.isSafeInteger(submissionId)) {
+			return json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+		}
 		const results = await db
 			.select({
 				createdAt: territoryState.createdAt,
@@ -79,6 +136,7 @@ export const GET: RequestHandler = async ({ url }) => {
 			.where(eq(territoryState.submissionId, submissionId));
 		return json({ success: true, results });
 	}
+
 	return json(null);
 };
 

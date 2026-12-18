@@ -3,24 +3,26 @@ import {
 	getEntityChangesForVersion,
 	getFloatConstantsForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Float Constants';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 	const isInitialVersion = serverConfig.isInitialVersion;
 
-	const rawFloatConstants = serverConfig.selectedVersion
-		? await getFloatConstantsForVersion(serverConfig.selectedVersion.id)
-		: [];
-
-	const changes =
-		serverConfig.selectedVersion && !isInitialVersion
-			? await getEntityChangesForVersion<{ Key: string; Value: number }>(
-					'FloatConstant',
-					serverConfig.selectedVersion.id,
-				)
-			: [];
+	const [rawFloatConstants, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getFloatConstantsForVersion(serverConfig.selectedVersion.id),
+				!isInitialVersion
+					? getEntityChangesForVersion<{ Key: string; Value: number }>(
+							'FloatConstant',
+							serverConfig.selectedVersion.id,
+						)
+					: Promise.resolve([]),
+			])
+		: [[], []];
 
 	const changesByKey = new Map<
 		string,

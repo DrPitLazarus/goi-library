@@ -5,13 +5,15 @@ import {
 	getVersionEntityCounts,
 	listEntitySummariesForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 	type EntityRevisionItem,
 	type EntitySummaryItem,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Entity Explorer';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
 	let entityCounts: Record<string, number> = {};
 	let availableEntityTypes: string[] = [...REQUIRED_ENTITY_TYPES].sort();

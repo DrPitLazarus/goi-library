@@ -23,6 +23,14 @@
 	let browseSortDir = $state<'asc' | 'desc'>('asc');
 	let fieldSortKey = $state<'field' | 'value'>('field');
 	let fieldSortDir = $state<'asc' | 'desc'>('asc');
+	let visibleLimit = $state(100);
+
+	$effect(() => {
+		data.selectedType;
+		data.serverConfig.selectedVersion?.id;
+		searchQuery;
+		visibleLimit = 100;
+	});
 
 	function toggleBrowseSort(col: 'key' | 'name' | 'lastChanged') {
 		if (browseSortKey === col) {
@@ -147,6 +155,8 @@
 		});
 	});
 
+	let visibleSummaries = $derived(filteredSummaries.slice(0, visibleLimit));
+
 	let activeData = $derived(data.entityDetail?.activeRevision?.data ?? null);
 	let latestDisplayName = $derived(
 		getDisplayName(activeData ?? data.entityDetail?.revisions[0]?.data ?? null),
@@ -229,8 +239,12 @@
 					class="max-w-sm"
 				/>
 				<span class="text-muted-foreground text-sm">
-					Showing {filteredSummaries.length.toLocaleString()} of {data.summaries.length.toLocaleString()}
-					items
+					Showing {visibleSummaries.length.toLocaleString()} of {filteredSummaries.length.toLocaleString()}
+					{#if filteredSummaries.length !== data.summaries.length}
+						({data.summaries.length.toLocaleString()} total)
+					{:else}
+						items
+					{/if}
 				</span>
 			</div>
 	
@@ -272,7 +286,7 @@
 							</tr>
 						</thead>
 						<tbody>
-							{#each filteredSummaries as item (item.entityKey)}
+							{#each visibleSummaries as item (item.entityKey)}
 								{@const changedDate = versionDateById.get(item.validFromVersion)}
 								<tr>
 									<td class="font-mono">{item.entityKey}</td>
@@ -296,6 +310,21 @@
 						</tbody>
 					</table>
 				</div>
+
+				{#if filteredSummaries.length > visibleLimit}
+					<div class="mt-4 flex flex-wrap items-center gap-2">
+						<Button variant="outline" size="sm" onclick={() => (visibleLimit += 100)}>
+							Show 100 more ({(filteredSummaries.length - visibleLimit).toLocaleString()} remaining)
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={() => (visibleLimit = filteredSummaries.length)}
+						>
+							Show all ({filteredSummaries.length.toLocaleString()})
+						</Button>
+					</div>
+				{/if}
 			{/if}
 		{:else}
 			<div class="my-4 flex flex-wrap items-center gap-3">

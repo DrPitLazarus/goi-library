@@ -1,22 +1,24 @@
 import type { PageServerLoad } from './$types';
 import {
-	getEntityChangesForVersion,
-	getItemsForVersion,
+	getEntityChangeTypesForVersion,
+	getItemsByDecorationTypeForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Themes';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const items = serverConfig.selectedVersion
-		? await getItemsForVersion(serverConfig.selectedVersion.id)
-		: [];
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion('Item', serverConfig.selectedVersion.id)
-			: [];
+	const [items, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsByDecorationTypeForVersion(serverConfig.selectedVersion.id, 'Theme'),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
 	const changesById = new Map<string, 'added' | 'modified'>();
 	for (const change of changes) {
@@ -25,14 +27,12 @@ export const load = (async ({ url }) => {
 		}
 	}
 
-	const themes = items
-		.filter((item) => item.DecorationType === 'Theme')
-		.map((item) => ({
-			name: item.Name,
-			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.Id,
-			changeType: changesById.get(String(item.Id)) ?? null,
-		}));
+	const themes = items.map((item) => ({
+		name: item.Name,
+		descriptionTextEn: item.DescriptionText?.En || 'No description.',
+		id: item.Id,
+		changeType: changesById.get(String(item.Id)) ?? null,
+	}));
 
 	return {
 		title,

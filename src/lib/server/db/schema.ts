@@ -20,6 +20,10 @@ export const timestampColumns = {
 	updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 };
 
+/**
+ * @deprecated Legacy unversioned cached_repository* tables. Retained temporarily
+ * to keep migrations non-destructive while server_config_* serves all config data.
+ */
 export const cachedRepository = pgTable(
 	'cached_repository',
 	{
@@ -204,20 +208,27 @@ export const cachedRepositoryDifficultyLevelModifier = pgTable(
 	},
 );
 
-export const clan = pgTable('clan', {
-	...timestampColumns,
-	id: integer('id').primaryKey(),
-	name: varchar('name', { length: 100 }).notNull(),
-	tag: varchar('tag', { length: 4 }).notNull(),
-	quote: text('quote'),
-	message1: text('message1'),
-	message2: text('message2'),
-	message3: text('message3'),
-	xp: integer('xp').notNull(),
-	commendations: integer('commendations').notNull(),
-	memberCount: integer('member_count').notNull(),
-	submitterId: integer(),
-});
+export const clan = pgTable(
+	'clan',
+	{
+		...timestampColumns,
+		id: integer('id').primaryKey(),
+		name: varchar('name', { length: 100 }).notNull(),
+		tag: varchar('tag', { length: 4 }).notNull(),
+		quote: text('quote'),
+		message1: text('message1'),
+		message2: text('message2'),
+		message3: text('message3'),
+		xp: integer('xp').notNull(),
+		commendations: integer('commendations').notNull(),
+		memberCount: integer('member_count').notNull(),
+		submitterId: integer(),
+	},
+	(table) => [
+		index('clan_commendations_idx').on(table.commendations.desc(), table.id.asc()),
+		index('clan_member_count_idx').on(table.memberCount.desc(), table.id.asc()),
+	],
+);
 
 export const player = pgTable(
 	'player',
@@ -260,12 +271,9 @@ export const player = pgTable(
 	(table) => [
 		index('nameIndex').on(table.name),
 		index('clanIndex').on(table.clanId),
-		// lastOnlineIndex: index('lastOnlineIndex').on(table.lastOnline),
-		// ranksTotalIndex: index('ranksTotalIndex').on(table.ranksTotal),
-		// playedTimeTotalIndex: index('playedTimeTotalIndex').on(table.playedTimeTotal),
-		// CREATE INDEX playedTimeTotalIndex ON player (played_time_total DESC);
-		// CREATE INDEX ranksTotalIndex ON player (ranks_total DESC);
-		// CREATE INDEX lastOnlineIndex ON player (last_online DESC);
+		index('player_played_time_total_idx').on(table.playedTimeTotal.desc(), table.id.asc()),
+		index('player_ranks_total_idx').on(table.ranksTotal.desc(), table.id.asc()),
+		index('player_last_online_idx').on(table.lastOnline.desc(), table.id.asc()),
 	],
 );
 
@@ -283,35 +291,50 @@ export const factionLeader = pgTable(
 		submitterId: integer(),
 	},
 	(table) => [
-		// submissionIdIndex: index('submissionIdIndex').on(table.submissionId),
-		// CREATE INDEX submissionIdIndex ON faction_leader (submission_id DESC)
+		index('fl_submission_faction_rank_idx').on(
+			table.submissionId.desc(),
+			table.factionId.asc(),
+			table.rank.asc(),
+		),
+		index('fl_user_created_idx').on(table.userId.asc(), table.createdAt.desc()),
 	],
 );
 
-export const territoryState = pgTable('territory_state', {
-	...timestampColumns,
-	id: serial().primaryKey(),
-	submissionId: integer().notNull(),
-	territoryId: integer().notNull(),
-	factionId: integer().notNull(),
-	allianceId: integer().notNull(),
-	submitterId: integer(),
-});
+export const territoryState = pgTable(
+	'territory_state',
+	{
+		...timestampColumns,
+		id: serial().primaryKey(),
+		submissionId: integer().notNull(),
+		territoryId: integer().notNull(),
+		factionId: integer().notNull(),
+		allianceId: integer().notNull(),
+		submitterId: integer(),
+	},
+	(table) => [
+		index('ts_submission_idx').on(table.submissionId.desc()),
+		index('ts_created_at_idx').on(table.createdAt.asc()),
+	],
+);
 
-export const territoryConflict = pgTable('territory_conflict', {
-	...timestampColumns,
-	id: serial().primaryKey(),
-	submissionId: integer().notNull(),
-	territoryId: integer().notNull(),
-	factionId: integer().notNull(),
-	isDefender: boolean().notNull(),
-	efforts: integer().notNull(),
-	goal: integer().notNull(),
-	additionalGoal: integer().notNull(),
-	wall: integer().notNull(),
-	leadersDeployedCount: integer().notNull(),
-	submitterId: integer(),
-});
+export const territoryConflict = pgTable(
+	'territory_conflict',
+	{
+		...timestampColumns,
+		id: serial().primaryKey(),
+		submissionId: integer().notNull(),
+		territoryId: integer().notNull(),
+		factionId: integer().notNull(),
+		isDefender: boolean().notNull(),
+		efforts: integer().notNull(),
+		goal: integer().notNull(),
+		additionalGoal: integer().notNull(),
+		wall: integer().notNull(),
+		leadersDeployedCount: integer().notNull(),
+		submitterId: integer(),
+	},
+	(table) => [index('tc_submission_idx').on(table.submissionId.desc())],
+);
 
 export const territoryConflictModifier = pgTable('territory_conflict_modifier', {
 	...timestampColumns,
@@ -360,38 +383,48 @@ export const territoryConflictLog = pgTable(
 			columns: [table.factionId, table.targetFactionId, table.territoryId, table.type, table.time],
 			name: 'territory_conflict_log_pkey',
 		}),
+		index('tcl_time_type_idx').on(table.time.desc(), table.type.asc()),
 	],
 );
 
-export const worldEvent = pgTable('world_event', {
-	...timestampColumns,
-	id: integer().primaryKey().notNull(),
-	name: varchar({ length: 255 }).notNull(),
-	type: varchar({ length: 128 }).notNull(),
-	rawObjectives: jsonb().$type<any[]>().notNull(),
-	objectives: text().notNull(),
-	description: text(),
-	imageId: integer().notNull(),
-	startTime: timestamp({ withTimezone: true }).notNull(),
-	endTime: timestamp({ withTimezone: true }).notNull(),
-	completeTime: timestamp({ withTimezone: true }),
-	completedFactions: jsonb().$type<number[]>().default([]).notNull(),
-	progress: jsonb().$type<any[]>().default([]).notNull(),
-	progressHistory: jsonb()
-		.$type<Array<{ date: string; submitterId: number; progress: any[] }>>()
-		.default([])
-		.notNull(),
-	rewards: jsonb().$type<any[]>().default([]),
-	rewardBuff: varchar({ length: 128 }).notNull(),
-	rewardBuffAmount: real().notNull(),
-	rewardBuffHours: real().notNull(),
-	rewardMultiplier: real().notNull(),
-	durationModifier: real().notNull(),
-	originalDurationSeconds: integer().notNull(),
-	eventType: varchar({ length: 64 }).notNull(),
-	allianceId: integer().notNull(),
-	submitterId: integer(),
-});
+export const worldEvent = pgTable(
+	'world_event',
+	{
+		...timestampColumns,
+		id: integer().primaryKey().notNull(),
+		name: varchar({ length: 255 }).notNull(),
+		type: varchar({ length: 128 }).notNull(),
+		rawObjectives: jsonb().$type<any[]>().notNull(),
+		objectives: text().notNull(),
+		description: text(),
+		imageId: integer().notNull(),
+		startTime: timestamp({ withTimezone: true }).notNull(),
+		endTime: timestamp({ withTimezone: true }).notNull(),
+		completeTime: timestamp({ withTimezone: true }),
+		completedFactions: jsonb().$type<number[]>().default([]).notNull(),
+		progress: jsonb().$type<any[]>().default([]).notNull(),
+		progressHistory: jsonb()
+			.$type<Array<{ date: string; submitterId: number; progress: any[] }>>()
+			.default([])
+			.notNull(),
+		rewards: jsonb().$type<any[]>().default([]),
+		rewardBuff: varchar({ length: 128 }).notNull(),
+		rewardBuffAmount: real().notNull(),
+		rewardBuffHours: real().notNull(),
+		rewardMultiplier: real().notNull(),
+		durationModifier: real().notNull(),
+		originalDurationSeconds: integer().notNull(),
+		eventType: varchar({ length: 64 }).notNull(),
+		allianceId: integer().notNull(),
+		submitterId: integer(),
+	},
+	(table) => [
+		index('we_complete_start_idx').on(
+			sql`${table.completeTime} DESC NULLS FIRST`,
+			table.startTime.desc(),
+		),
+	],
+);
 
 export const serverConfigVersion = pgTable(
 	'server_config_version',
@@ -437,6 +470,10 @@ export const serverConfigEntity = pgTable(
 			.on(table.entityType, table.entityKey)
 			.where(sql`valid_to_version IS NULL`),
 		index('sce_type_data_type_idx').on(table.entityType, sql`(${table.data}->>'Type')`),
+		index('sce_type_decoration_type_idx').on(
+			table.entityType,
+			sql`(${table.data}->>'DecorationType')`,
+		),
 	],
 );
 

@@ -490,6 +490,21 @@ export async function resolveServerConfigVersion(url: URL) {
 	};
 }
 
+export function setServerConfigCacheHeaders(
+	setHeaders: (headers: Record<string, string>) => void,
+	serverConfig: { selectedVersion: ServerConfigVersionSummary | null; isHistoric: boolean },
+) {
+	if (serverConfig.isHistoric) {
+		setHeaders({
+			'cache-control': 'public, max-age=3600, stale-while-revalidate=86400',
+		});
+	} else if (serverConfig.selectedVersion) {
+		setHeaders({
+			'cache-control': 'public, max-age=60, stale-while-revalidate=300',
+		});
+	}
+}
+
 export async function getServerConfigEntities<T = Record<string, unknown>>(
 	entityType: string,
 	versionId: number,
@@ -580,6 +595,35 @@ export async function getEntityChangeSummaryForVersion(
 		entityKey: string;
 		changeType: 'added' | 'modified' | 'removed';
 		oldDisplayName: string | null;
+	}>;
+}
+
+export async function getEntityChangeTypesForVersion(
+	entityType: string,
+	versionId: number,
+): Promise<
+	Array<{
+		entityKey: string;
+		changeType: 'added' | 'modified' | 'removed';
+	}>
+> {
+	const rows = await db
+		.select({
+			entityKey: serverConfigChange.entityKey,
+			changeType: serverConfigChange.changeType,
+		})
+		.from(serverConfigChange)
+		.where(
+			and(
+				eq(serverConfigChange.versionId, versionId),
+				eq(serverConfigChange.entityType, entityType),
+			),
+		)
+		.orderBy(asc(serverConfigChange.entityKey));
+
+	return rows as Array<{
+		entityKey: string;
+		changeType: 'added' | 'modified' | 'removed';
 	}>;
 }
 
@@ -828,6 +872,52 @@ export interface RawConfigItem {
 export async function getItemsForVersion(versionId: number) {
 	const rows = await getServerConfigEntities<RawConfigItem>('Item', versionId);
 	return rows.map((row) => row.data).sort((a, b) => Number(a.Id) - Number(b.Id));
+}
+
+export async function getItemsByTypeForVersion(
+	versionId: number,
+	itemType: string,
+): Promise<RawConfigItem[]> {
+	const rows = await db
+		.select({ data: serverConfigEntity.data })
+		.from(serverConfigEntity)
+		.where(
+			and(
+				eq(serverConfigEntity.entityType, 'Item'),
+				lte(serverConfigEntity.validFromVersion, versionId),
+				or(
+					isNull(serverConfigEntity.validToVersion),
+					gte(serverConfigEntity.validToVersion, versionId),
+				),
+				sql`${serverConfigEntity.data}->>'Type' = ${itemType}`,
+			),
+		);
+	return rows
+		.map((row) => row.data as RawConfigItem)
+		.sort((a, b) => Number(a.Id) - Number(b.Id));
+}
+
+export async function getItemsByDecorationTypeForVersion(
+	versionId: number,
+	decorationType: string,
+): Promise<RawConfigItem[]> {
+	const rows = await db
+		.select({ data: serverConfigEntity.data })
+		.from(serverConfigEntity)
+		.where(
+			and(
+				eq(serverConfigEntity.entityType, 'Item'),
+				lte(serverConfigEntity.validFromVersion, versionId),
+				or(
+					isNull(serverConfigEntity.validToVersion),
+					gte(serverConfigEntity.validToVersion, versionId),
+				),
+				sql`${serverConfigEntity.data}->>'DecorationType' = ${decorationType}`,
+			),
+		);
+	return rows
+		.map((row) => row.data as RawConfigItem)
+		.sort((a, b) => Number(a.Id) - Number(b.Id));
 }
 
 export async function getSkillConfigsRawForVersion(versionId: number) {

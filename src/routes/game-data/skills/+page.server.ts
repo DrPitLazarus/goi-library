@@ -3,25 +3,27 @@ import {
 	getEntityChangesForVersion,
 	getSkillsForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Skills';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const { skillConfig: rawSkills, effects, specialAbilities, specialAbilitiesParams } =
+	const [{ skillConfig: rawSkills, effects, specialAbilities, specialAbilitiesParams }, changes] =
 		serverConfig.selectedVersion
-			? await getSkillsForVersion(serverConfig.selectedVersion.id)
-			: { skillConfig: [], effects: [], specialAbilities: [], specialAbilitiesParams: [] };
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion<{
-					ActivationId: number;
-					Name?: string;
-					NameText?: { En?: string };
-				}>('SkillConfig', serverConfig.selectedVersion.id)
-			: [];
+			? await Promise.all([
+					getSkillsForVersion(serverConfig.selectedVersion.id),
+					!serverConfig.isInitialVersion
+						? getEntityChangesForVersion<{
+								ActivationId: number;
+								Name?: string;
+								NameText?: { En?: string };
+							}>('SkillConfig', serverConfig.selectedVersion.id)
+						: Promise.resolve([]),
+				])
+			: [{ skillConfig: [], effects: [], specialAbilities: [], specialAbilitiesParams: [] }, []];
 
 	const changesByKey = new Map<string, 'added' | 'modified'>();
 	const removedSkills: Array<{ activationId: string; name: string }> = [];

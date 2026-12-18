@@ -60,14 +60,79 @@
 	}
 
 	let changeTypeFilter = $derived<'all' | 'added' | 'modified' | 'removed'>(data.changeTypeFilter);
-	let visibleLimit = $state(50);
+	let diffs = $derived(data.changelog);
+	let totalFilteredCount = $derived(data.totalFilteredCount);
+
+	let loadingMore = $state(false);
+	let fetchError = $state<string | null>(null);
+	let activeController: AbortController | null = null;
 
 	$effect(() => {
 		data.selectedVersion?.id;
 		data.entityTypeFilter;
 		data.changeTypeFilter;
-		visibleLimit = 50;
+		activeController?.abort();
+		activeController = null;
+		loadingMore = false;
+		fetchError = null;
 	});
+
+	$effect(() => {
+		data.selectedVersion?.id;
+		return () => {
+			activeController?.abort();
+		};
+	});
+
+	async function fetchMoreDiffs(limit: number) {
+		if (!data.selectedVersion || data.prevVersionId === null) {
+			return;
+		}
+
+		activeController?.abort();
+		const controller = new AbortController();
+		activeController = controller;
+
+		fetchError = null;
+		loadingMore = true;
+
+		try {
+			const params = new URLSearchParams({
+				from: String(data.prevVersionId),
+				to: String(data.selectedVersion.id),
+				changeType: changeTypeFilter,
+				offset: String(diffs.length),
+				limit: String(limit),
+				includeSummary: 'false',
+			});
+			if (data.entityTypeFilter) {
+				params.set('type', data.entityTypeFilter);
+			}
+
+			const res = await fetch(`/api/server-config/compare?${params.toString()}`, {
+				signal: controller.signal,
+			});
+			if (!res.ok) {
+				throw new Error(`Failed to load diffs (HTTP ${res.status})`);
+			}
+			const payload = (await res.json()) as {
+				diffs: typeof data.changelog;
+				totalFilteredCount: number;
+			};
+			if (controller.signal.aborted) return;
+
+			diffs = [...diffs, ...payload.diffs];
+			totalFilteredCount = payload.totalFilteredCount;
+		} catch (err) {
+			if (err instanceof DOMException && err.name === 'AbortError') return;
+			fetchError = err instanceof Error ? err.message : 'Failed to load diffs.';
+		} finally {
+			if (activeController === controller) {
+				activeController = null;
+				loadingMore = false;
+			}
+		}
+	}
 
 	function buildInspectUrl(versionId: number): string {
 		const params = new URLSearchParams();
@@ -86,7 +151,6 @@
 	function setChangeTypeFilter(next: 'all' | 'added' | 'modified' | 'removed') {
 		if (changeTypeFilter === next) return;
 		changeTypeFilter = next;
-		visibleLimit = 50;
 
 		const params = new URLSearchParams(page.url.searchParams);
 		if (next === 'all') {
@@ -105,17 +169,20 @@
 			: [],
 	);
 
-	let addedCount = $derived(data.changelog.filter((d) => d.changeType === 'added').length);
-	let modifiedCount = $derived(data.changelog.filter((d) => d.changeType === 'modified').length);
-	let removedCount = $derived(data.changelog.filter((d) => d.changeType === 'removed').length);
+	let summaryTotals = $derived.by(() => {
+		const summary = data.selectedVersion?.changeSummary;
+		if (!summary) return { added: 0, modified: 0, removed: 0 };
+		if (data.entityTypeFilter) {
+			const c = summary[data.entityTypeFilter];
+			return c ? { ...c } : { added: 0, modified: 0, removed: 0 };
+		}
+		return sumChanges(summary);
+	});
 
-	let filteredChangelog = $derived(
-		changeTypeFilter === 'all'
-			? data.changelog
-			: data.changelog.filter((d) => d.changeType === changeTypeFilter),
-	);
-
-	let visibleChangelog = $derived(filteredChangelog.slice(0, visibleLimit));
+	let addedCount = $derived(summaryTotals.added);
+	let modifiedCount = $derived(summaryTotals.modified);
+	let removedCount = $derived(summaryTotals.removed);
+	let allChangesCount = $derived(addedCount + modifiedCount + removedCount);
 
 	function getTypeChangeCount(entityType: string): number {
 		const summary = data.selectedVersion?.changeSummary;
@@ -285,7 +352,7 @@
 							size="sm"
 							onclick={() => setChangeTypeFilter('all')}
 						>
-							All ({data.changelog.length.toLocaleString()})
+							All ({allChangesCount.toLocaleString()})
 						</Button>
 						<Button
 							variant={changeTypeFilter === 'added' ? 'default' : 'outline'}
@@ -310,16 +377,20 @@
 						</Button>
 					</div>
 					<span class="text-muted-foreground text-sm">
-						Showing {visibleChangelog.length.toLocaleString()} of {filteredChangelog.length.toLocaleString()}
+						Showing {diffs.length.toLocaleString()} of {totalFilteredCount.toLocaleString()}
 						changes
 					</span>
 				</div>
 
-				{#if filteredChangelog.length === 0}
+				{#if fetchError}
+					<p class="mb-3 text-sm text-red-600 dark:text-red-400">{fetchError}</p>
+				{/if}
+
+				{#if totalFilteredCount === 0}
 					<p class="text-muted-foreground text-sm">No changes match this filter.</p>
 				{:else}
 					<div class="space-y-3">
-						{#each visibleChangelog as diff (`${diff.entityType}:${diff.entityKey}`)}
+						{#each diffs as diff (`${diff.entityType}:${diff.entityKey}`)}
 							{@const explorerUrl = buildExplorerUrl(
 								diff.entityType,
 								diff.entityKey,
@@ -354,17 +425,25 @@
 						{/each}
 					</div>
 
-					{#if filteredChangelog.length > visibleLimit}
+					{#if diffs.length < totalFilteredCount}
 						<div class="mt-4 flex flex-wrap items-center gap-2">
-							<Button variant="outline" size="sm" onclick={() => (visibleLimit += 50)}>
-								Show 50 more ({(filteredChangelog.length - visibleLimit).toLocaleString()} remaining)
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={loadingMore}
+								onclick={() => fetchMoreDiffs(50)}
+							>
+								{loadingMore
+									? 'Loading...'
+									: `Show 50 more (${(totalFilteredCount - diffs.length).toLocaleString()} remaining)`}
 							</Button>
 							<Button
 								variant="outline"
 								size="sm"
-								onclick={() => (visibleLimit = filteredChangelog.length)}
+								disabled={loadingMore}
+								onclick={() => fetchMoreDiffs(0)}
 							>
-								Show all ({filteredChangelog.length.toLocaleString()})
+								Show all ({totalFilteredCount.toLocaleString()})
 							</Button>
 						</div>
 					{/if}

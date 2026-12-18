@@ -3,23 +3,26 @@ import {
 	getDifficultyLevelsForVersion,
 	getEntityChangesForVersion,
 	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
 } from '$lib/server/server-config';
 
-export const load = (async ({ url }) => {
+export const load = (async ({ url, setHeaders }) => {
 	const title = 'Difficulty Levels';
 	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-	const { difficultyLevels: rawLevels, difficultyLevelsModifiers } = serverConfig.selectedVersion
-		? await getDifficultyLevelsForVersion(serverConfig.selectedVersion.id)
-		: { difficultyLevels: [], difficultyLevelsModifiers: [] };
-
-	const changes =
-		serverConfig.selectedVersion && !serverConfig.isInitialVersion
-			? await getEntityChangesForVersion<{ Id: number; Name?: string }>(
-					'DifficultyLevel',
-					serverConfig.selectedVersion.id,
-				)
-			: [];
+	const [{ difficultyLevels: rawLevels, difficultyLevelsModifiers }, changes] =
+		serverConfig.selectedVersion
+			? await Promise.all([
+					getDifficultyLevelsForVersion(serverConfig.selectedVersion.id),
+					!serverConfig.isInitialVersion
+						? getEntityChangesForVersion<{ Id: number; Name?: string }>(
+								'DifficultyLevel',
+								serverConfig.selectedVersion.id,
+							)
+						: Promise.resolve([]),
+				])
+			: [{ difficultyLevels: [], difficultyLevelsModifiers: [] }, []];
 
 	const changesByKey = new Map<string, 'added' | 'modified'>();
 	const removedDifficultyLevels: Array<{ id: string; name: string }> = [];
