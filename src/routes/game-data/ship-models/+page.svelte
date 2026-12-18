@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -32,11 +32,7 @@
 	function setCategoryFilter(next: 'all' | 'player' | 'npc') {
 		if (categoryFilter === next) return;
 		categoryFilter = next;
-		void goto(buildCurrentUrl({ category: next }), {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true,
-		});
+		replaceState(buildCurrentUrl({ category: next }), page.state);
 	}
 
 	function handleSearchInput() {
@@ -45,11 +41,7 @@
 		}
 		searchDebounceTimer = setTimeout(() => {
 			searchDebounceTimer = null;
-			void goto(buildCurrentUrl({ q: searchQuery }), {
-				replaceState: true,
-				keepFocus: true,
-				noScroll: true,
-			});
+			replaceState(buildCurrentUrl({ q: searchQuery }), page.state);
 		}, 200);
 	}
 
@@ -118,6 +110,39 @@
 		if (min === 0 && max === 0) return '—';
 		const fmt = (n: number) => `${n > 0 ? '+' : ''}${formatNum(n, 1)}°`;
 		return `${fmt(min)} / ${fmt(max)}`;
+	}
+
+	function buildExplorerUrl(shipId: number): string {
+		const params = new URLSearchParams({
+			type: 'ShipModel',
+			key: String(shipId),
+		});
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		if (selectedVersionId !== null && selectedVersionId !== latestVersionId) {
+			params.set('v', String(selectedVersionId));
+		}
+		return `/server-config/explorer?${params.toString()}`;
+	}
+
+	function getBalloonEhpInfo(
+		parts: (typeof data.ships)[number]['parts'],
+	): { ehp: number; drPct: number } | null {
+		const zeppelinParts = parts.filter((p) => p.type === 'ZEPPELIN');
+		if (zeppelinParts.length === 0) return null;
+
+		let rawHp = 0;
+		let ehp = 0;
+		for (const part of zeppelinParts) {
+			rawHp += part.maxHealth;
+			ehp +=
+				part.damageResistance > 0 && part.damageResistance < 1
+					? part.maxHealth / (1 - part.damageResistance)
+					: part.maxHealth;
+		}
+		const drPct = rawHp > 0 ? (1 - rawHp / ehp) * 100 : 0;
+		if (drPct <= 0.05) return null;
+		return { ehp, drPct };
 	}
 </script>
 
@@ -236,12 +261,17 @@
 				{:else if ship.changeType === 'modified'}
 					<Badge variant="secondary">Modified</Badge>
 				{/if}
-				<span class="text-muted-foreground ml-auto text-sm">
-					Crew: {ship.crewLimit}
-					{#if ship.difficulty}
-						· {ship.difficulty}
-					{/if}
-				</span>
+				<div class="ml-auto flex flex-wrap items-center gap-2">
+					<span class="text-muted-foreground text-sm">
+						Crew: {ship.crewLimit}
+						{#if ship.difficulty}
+							· {ship.difficulty}
+						{/if}
+					</span>
+					<Button variant="outline" size="sm" href={buildExplorerUrl(ship.id)}>
+						View Entity
+					</Button>
+				</div>
 			</div>
 
 			{#if ship.descriptionEn}
@@ -309,10 +339,17 @@
 							<td class="text-right">{ship.rebuildRequired}</td>
 						</tr>
 						{#if ship.balloonHealth > 0}
+							{@const balloonEhp = getBalloonEhpInfo(ship.parts)}
 							<tr>
 								<td>Balloon Health</td>
 								<td class="text-right">{formatNum(ship.balloonHealth, 0)}</td>
 							</tr>
+							{#if balloonEhp}
+								<tr>
+									<td>Balloon EHP ({formatNum(balloonEhp.drPct, 0)}% DR)</td>
+									<td class="text-right">{formatNum(balloonEhp.ehp, 0)}</td>
+								</tr>
+							{/if}
 						{/if}
 					</tbody>
 				</table>

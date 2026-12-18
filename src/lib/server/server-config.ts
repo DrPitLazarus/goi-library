@@ -4,6 +4,11 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from '
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from './db';
 import { serverConfigChange, serverConfigEntity, serverConfigVersion } from './db/schema';
+import {
+	normalizeDamageType,
+	type CalculatorAmmo,
+	type CalculatorGun,
+} from '$lib/damage-calculator';
 
 export const ENTITY_PREFIX = 'Muse.Goi2.Entity.';
 export const IGNORED_ENTITY_TYPES = new Set(['BadWord']);
@@ -2108,4 +2113,285 @@ export async function getEntityDetailWithHistory(
 		) ?? null;
 
 	return { activeRevision, revisions };
+}
+
+interface RawCalculatorGunItem extends RawShipItem {
+	GameType?: string;
+	Params?: Record<string, string>;
+}
+
+const NON_STANDARD_GUN_IDS = new Set([207, 227, 229, 914, 1330, 1358, 1360, 1453, 1658]);
+
+const GUN_SIZE_SORT_RANK: Record<string, number> = {
+	SMALL: 0,
+	MEDIUM: 1,
+};
+
+function parseFiniteParam(params: Record<string, string> | undefined, key: string): number {
+	const raw = params?.[key];
+	if (raw === undefined || raw === null || raw === '') return 0;
+	const num = Number(raw);
+	return Number.isFinite(num) ? num : 0;
+}
+
+function resolveGunProjectiles(params?: Record<string, string>): {
+	projectilesPerShot: number;
+	projectileNote: string | null;
+} {
+	const rays = Number(params?.iRaysPerShot ?? 0);
+	const sim = Number(params?.iSimultaneousProjectiles ?? 0);
+	const baby = Number(params?.iBabyShellCount ?? 0);
+
+	if (Number.isFinite(rays) && rays > 1) {
+		return {
+			projectilesPerShot: rays,
+			projectileNote: `${rays} rays/pellets per shot`,
+		};
+	}
+	if (Number.isFinite(baby) && baby > 0) {
+		const main = Number.isFinite(sim) && sim > 0 ? sim : 1;
+		return {
+			projectilesPerShot: main + baby,
+			projectileNote: `${main} + ${baby} submunitions per shot`,
+		};
+	}
+	if (Number.isFinite(sim) && sim > 1) {
+		return {
+			projectilesPerShot: sim,
+			projectileNote: `${sim} projectiles per shot`,
+		};
+	}
+	return { projectilesPerShot: 1, projectileNote: null };
+}
+
+export interface DamageCalculatorData {
+	guns: CalculatorGun[];
+	ammoTypes: CalculatorAmmo[];
+}
+
+const DAMAGE_CALCULATOR_CACHE_MAX = 10;
+const damageCalculatorVersionCache = new Map<number, DamageCalculatorData>();
+const damageCalculatorInFlight = new Map<number, Promise<DamageCalculatorData>>();
+
+export async function getDamageCalculatorDataForVersion(
+	versionId: number,
+	isLatestVersion = false,
+): Promise<DamageCalculatorData> {
+	const cached = damageCalculatorVersionCache.get(versionId);
+	if (cached) {
+		return cached;
+	}
+
+	const existingInFlight = damageCalculatorInFlight.get(versionId);
+	if (existingInFlight) {
+		return existingInFlight;
+	}
+
+	const promise = (async (): Promise<DamageCalculatorData> => {
+		const versionCondition = isLatestVersion
+			? isNull(serverConfigEntity.validToVersion)
+			: and(
+					lte(serverConfigEntity.validFromVersion, versionId),
+					or(
+						isNull(serverConfigEntity.validToVersion),
+						gte(serverConfigEntity.validToVersion, versionId),
+					),
+				);
+
+		const t0 = performance.now();
+		const [gunRows, skillRows] = await Promise.all([
+			db
+				.select({
+					data: sql<RawCalculatorGunItem>`jsonb_build_object(
+						'Id', ${serverConfigEntity.data}->'Id',
+						'Name', ${serverConfigEntity.data}->'Name',
+						'NameText', ${serverConfigEntity.data}->'NameText',
+						'DescriptionText', ${serverConfigEntity.data}->'DescriptionText',
+						'Size', ${serverConfigEntity.data}->'Size',
+						'GameType', ${serverConfigEntity.data}->'GameType',
+						'MaxAmmunition', ${serverConfigEntity.data}->'MaxAmmunition',
+						'CooldownTime', ${serverConfigEntity.data}->'CooldownTime',
+						'ReloadTime', ${serverConfigEntity.data}->'ReloadTime',
+						'Range', ${serverConfigEntity.data}->'Range',
+						'DefaultAmmunition', ${serverConfigEntity.data}->'DefaultAmmunition',
+						'Params', ${serverConfigEntity.data}->'Params'
+					)`,
+				})
+				.from(serverConfigEntity)
+				.where(
+					and(
+						eq(serverConfigEntity.entityType, 'Item'),
+						sql`${serverConfigEntity.data}->>'Type' = 'GUN'`,
+						versionCondition,
+					),
+				),
+			db
+				.select({ data: serverConfigEntity.data })
+				.from(serverConfigEntity)
+				.where(
+					and(
+						eq(serverConfigEntity.entityType, 'SkillConfig'),
+						sql`${serverConfigEntity.data}->>'Type' = 'Gun'`,
+						versionCondition,
+					),
+				),
+		]);
+		const queryMs = Math.round(performance.now() - t0);
+
+		const tTransform = performance.now();
+		const guns: CalculatorGun[] = gunRows
+			.map((row) => {
+				const item = row.data;
+				const id = Number(item.Id);
+				const name = item.Name ?? `Gun #${id}`;
+				const nameEn = item.NameText?.En ?? '';
+				const size = item.Size ?? '';
+				const directAmountPerProjectile = Number(item.DefaultAmmunition?.DirectHit?.Amount ?? 0);
+				const burstAmountPerProjectile = Number(item.DefaultAmmunition?.BurstHit?.Amount ?? 0);
+				const { projectilesPerShot, projectileNote } = resolveGunProjectiles(item.Params);
+
+				const isPlayerGun =
+					(size === 'SMALL' || size === 'MEDIUM') &&
+					Boolean(nameEn) &&
+					!NON_STANDARD_GUN_IDS.has(id) &&
+					(directAmountPerProjectile > 0 || burstAmountPerProjectile > 0);
+
+				return {
+					id,
+					name,
+					nameEn,
+					descriptionEn: item.DescriptionText?.En ?? '',
+					size,
+					gameType: item.GameType ?? '',
+					isPlayerGun,
+					clipSize: Number(item.MaxAmmunition ?? 0),
+					cooldownTime: Number(item.CooldownTime ?? 0),
+					reloadTime: Number(item.ReloadTime ?? 0),
+					range: Number(item.Range ?? 0),
+					projectilesPerShot,
+					projectileNote,
+					directType: normalizeDamageType(item.DefaultAmmunition?.DirectHit?.Type),
+					directAmountPerProjectile,
+					burstType: normalizeDamageType(item.DefaultAmmunition?.BurstHit?.Type),
+					burstAmountPerProjectile,
+					muzzleSpeed: parseFiniteParam(item.Params, 'fMuzzleSpeed'),
+					armingDelay: parseFiniteParam(item.Params, 'fArmingDelay'),
+					aoeRadius: parseFiniteParam(item.Params, 'fShellBurstSize'),
+					chargeUpTime: parseFiniteParam(item.Params, 'fChargeUpTime'),
+					damageFalloffStart: parseFiniteParam(item.Params, 'fDamageFalloffStart'),
+					damageFalloff: parseFiniteParam(item.Params, 'fDamageFalloff'),
+					damageAcceleration: parseFiniteParam(item.Params, 'fDamageAcceleration'),
+					maxDamageModifier: parseFiniteParam(item.Params, 'fMaxDamageModifier'),
+				};
+			})
+			.sort((a, b) => {
+				const playerDiff = Number(b.isPlayerGun) - Number(a.isPlayerGun);
+				if (playerDiff !== 0) return playerDiff;
+				const sizeA = GUN_SIZE_SORT_RANK[a.size] ?? 2;
+				const sizeB = GUN_SIZE_SORT_RANK[b.size] ?? 2;
+				if (sizeA !== sizeB) return sizeA - sizeB;
+				return (a.nameEn || a.name).localeCompare(b.nameEn || b.name);
+			});
+
+		const ammoTypes: CalculatorAmmo[] = skillRows
+			.map((row) => row.data as RawSkillConfig)
+			.filter(
+				(s) =>
+					Boolean(s.Public) &&
+					!s.Name.startsWith('ai') &&
+					!s.Name.startsWith('coop'),
+			)
+			.map((s) => {
+				let modifyDamage = 0;
+				let modifyPrimaryDamage = 0;
+				let modifySecondaryDamage = 0;
+				let modifyAmmoCount = 0;
+				let modifyRateOfFire = 0;
+				let modifyReloadTime = 0;
+				let modifyProjectileSpeed = 0;
+				let modifyLifetime = 0;
+				let modifyArmingTime = 0;
+				let modifyAreaOfEffect = 0;
+				const extraEffects: Array<{ type: string; strength: number }> = [];
+
+				for (const eff of s.Effects ?? []) {
+					if (eff.UnlockLevel !== 0) continue;
+					const strength = Number(eff.Strength ?? 0);
+					switch (eff.Type) {
+						case 'ModifyDamage':
+							modifyDamage += strength;
+							break;
+						case 'ModifyPrimaryDamage':
+							modifyPrimaryDamage += strength;
+							break;
+						case 'ModifySecondaryDamage':
+							modifySecondaryDamage += strength;
+							break;
+						case 'ModifyAmmoCount':
+							modifyAmmoCount += strength;
+							break;
+						case 'ModifyRateOfFire':
+							modifyRateOfFire += strength;
+							break;
+						case 'ModifyReloadTime':
+							modifyReloadTime += strength;
+							break;
+						case 'ModifyProjectileSpeed':
+							modifyProjectileSpeed += strength;
+							break;
+						case 'ModifyLifetime':
+							modifyLifetime += strength;
+							break;
+						case 'ModifyArmingTime':
+							modifyArmingTime += strength;
+							break;
+						case 'ModifyAreaOfEffect':
+							modifyAreaOfEffect += strength;
+							break;
+						default:
+							extraEffects.push({ type: eff.Type, strength });
+							break;
+					}
+				}
+
+				return {
+					activationId: Number(s.ActivationId),
+					name: s.Name,
+					nameEn: s.NameText?.En ?? '',
+					descriptionEn: s.DescriptionText?.En ?? '',
+					modifyDamage,
+					modifyPrimaryDamage,
+					modifySecondaryDamage,
+					modifyAmmoCount,
+					modifyRateOfFire,
+					modifyReloadTime,
+					modifyProjectileSpeed,
+					modifyLifetime,
+					modifyArmingTime,
+					modifyAreaOfEffect,
+					extraEffects,
+				};
+			})
+			.sort((a, b) => (a.nameEn || a.name).localeCompare(b.nameEn || b.name));
+
+		const transformMs = Math.round(performance.now() - tTransform);
+		console.log(
+			`[getDamageCalculatorDataForVersion v${versionId}] query=${queryMs}ms (guns=${gunRows.length}, skills=${skillRows.length}), transform=${transformMs}ms`,
+		);
+
+		const result: DamageCalculatorData = { guns, ammoTypes };
+		if (damageCalculatorVersionCache.size >= DAMAGE_CALCULATOR_CACHE_MAX) {
+			const oldestKey = damageCalculatorVersionCache.keys().next().value;
+			if (oldestKey !== undefined) {
+				damageCalculatorVersionCache.delete(oldestKey);
+			}
+		}
+		damageCalculatorVersionCache.set(versionId, result);
+		return result;
+	})().finally(() => {
+		damageCalculatorInFlight.delete(versionId);
+	});
+
+	damageCalculatorInFlight.set(versionId, promise);
+	return promise;
 }

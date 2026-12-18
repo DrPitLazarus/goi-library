@@ -436,6 +436,7 @@ export const serverConfigEntity = pgTable(
 		index('sce_active_type_key_idx')
 			.on(table.entityType, table.entityKey)
 			.where(sql`valid_to_version IS NULL`),
+		index('sce_type_data_type_idx').on(table.entityType, sql`(${table.data}->>'Type')`),
 	],
 );
 

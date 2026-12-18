@@ -50,3 +50,8 @@
 	<li><a href="game-data/system-configuration">System Configuration</a></li>
 	<li><a href="game-data/text">Text</a></li>
 </ul>
+
+<h3>Tools</h3>
+<ul class="mt-2 ml-6 list-disc">
+	<li><a href="damage-calculator">Damage Calculator</a></li>
+</ul>

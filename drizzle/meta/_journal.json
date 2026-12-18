@@ -15,6 +15,13 @@
       "when": 1797305872675,
       "tag": "0001_stiff_shockwave",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797565469543,
+      "tag": "0002_rare_scream",
+      "breakpoints": true
     }
   ]
 }
