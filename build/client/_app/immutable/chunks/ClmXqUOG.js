@@ -1,0 +1,1 @@
+import{a as e,o as t}from"./mHZerpkT.js";import"./xihTtKlq.js";import{t as n}from"./C-7go53I.js";var r=new Set([`$$slots`,`$$events`,`$$legacy`]);function i(i,a){let o=e(a,r),s=[[`path`,{d:`m9 18 6-6-6-6`}]];n(i,t({name:`chevron-right`},()=>o,{get iconNode(){return s}}))}export{i as t};

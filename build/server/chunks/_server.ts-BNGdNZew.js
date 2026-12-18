@@ -1,0 +1,181 @@
+import { q as query, G as db, I as sql, Z as schema, K as desc, _ as inArray } from './db-CXJa_obt.js';
+import { a as parseJsonBody, i as isRecord, d as parseOptionalInt, b as isSafeInt, c as isNonEmptyString, f as parseValidDate, I as INGEST_LOCK_IDS } from './api-security-DXYgUNTE.js';
+import { j as json } from './index.js-kKVsl7iS.js';
+import { i as isEqual } from './isEqual-DUgqtRpP.js';
+import 'os';
+import 'fs';
+import 'util';
+import 'diagnostics_channel';
+import 'crypto';
+import 'net';
+import 'tls';
+import 'stream';
+import 'node:crypto';
+import './_commonjsHelpers-BFTU3MAI.js';
+
+//#region src/routes/api/world-map-data/+server.ts
+var GET = async () => {
+	return json(await query.getWorldEvents());
+};
+var POST = async ({ request }) => {
+	const parsed = await parseJsonBody(request);
+	if (!parsed.ok) return parsed.response;
+	const rawJson = parsed.data;
+	if (!isRecord(rawJson) || !isRecord(rawJson.data)) return json({
+		success: false,
+		message: "Invalid world map payload."
+	}, { status: 400 });
+	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
+	const data = rawJson.data;
+	const rawContests = [];
+	if (data.factions !== void 0 && data.factions !== null) {
+		if (!Array.isArray(data.factions)) return json({
+			success: false,
+			message: "Invalid factions array."
+		}, { status: 400 });
+		for (const faction of data.factions) {
+			if (!isRecord(faction) || !isSafeInt(faction.FactionId)) return json({
+				success: false,
+				message: "Invalid faction entry."
+			}, { status: 400 });
+			const factionId = faction.FactionId;
+			const recentContests = faction.RecentContests ?? [];
+			if (!Array.isArray(recentContests)) return json({
+				success: false,
+				message: "Invalid RecentContests array."
+			}, { status: 400 });
+			for (const contest of recentContests) {
+				if (!isRecord(contest) || !isSafeInt(contest.TargetFactionId) || !isSafeInt(contest.LocationId) || !isNonEmptyString(contest.Type)) return json({
+					success: false,
+					message: "Invalid contest entry."
+				}, { status: 400 });
+				const contestTime = parseValidDate(contest.Time);
+				if (!contestTime) return json({
+					success: false,
+					message: "Invalid contest timestamp."
+				}, { status: 400 });
+				rawContests.push({
+					factionId,
+					targetFactionId: contest.TargetFactionId,
+					territoryId: contest.LocationId,
+					type: contest.Type,
+					time: contestTime,
+					submitterId
+				});
+			}
+		}
+	}
+	const parsedEvents = [];
+	if (data.events !== void 0 && data.events !== null) {
+		if (!Array.isArray(data.events)) return json({
+			success: false,
+			message: "Invalid events array."
+		}, { status: 400 });
+		for (const event of data.events) {
+			if (!isRecord(event) || !isSafeInt(event.Id)) return json({
+				success: false,
+				message: "Invalid event entry."
+			}, { status: 400 });
+			const startTime = parseValidDate(event.StartTime);
+			const endTime = parseValidDate(event.EndTime);
+			if (!startTime || !endTime) return json({
+				success: false,
+				message: `Invalid StartTime or EndTime for event ${event.Id}.`
+			}, { status: 400 });
+			let completeTime = null;
+			if (event.CompleteTime !== void 0 && event.CompleteTime !== null) {
+				completeTime = parseValidDate(event.CompleteTime);
+				if (!completeTime) return json({
+					success: false,
+					message: `Invalid CompleteTime for event ${event.Id}.`
+				}, { status: 400 });
+			}
+			parsedEvents.push({
+				id: event.Id,
+				name: typeof event.Name === "string" ? event.Name : "",
+				type: typeof event.Type === "string" ? event.Type : "",
+				rawObjectives: Array.isArray(event.RawObjectives) ? event.RawObjectives : isRecord(event.RawObjectives) ? event.RawObjectives : [],
+				objectives: typeof event.Objectives === "string" ? event.Objectives : "",
+				description: typeof event.Description === "string" ? event.Description : null,
+				imageId: typeof event.ImageId === "number" ? event.ImageId : 0,
+				startTime,
+				endTime,
+				completeTime,
+				completedFactions: Array.isArray(event.CompletedFactions) ? event.CompletedFactions : [],
+				progress: Array.isArray(event.Progress) ? event.Progress : [],
+				rewards: Array.isArray(event.Rewards) ? event.Rewards : [],
+				rewardBuff: typeof event.RewardBuff === "string" ? event.RewardBuff : "",
+				rewardBuffAmount: typeof event.RewardBuffAmount === "number" ? event.RewardBuffAmount : 0,
+				rewardBuffHours: typeof event.RewardBuffHours === "number" ? event.RewardBuffHours : 0,
+				rewardMultiplier: typeof event.RewardMultiplier === "number" ? event.RewardMultiplier : 0,
+				durationModifier: typeof event.DurationModifier === "number" ? event.DurationModifier : 0,
+				originalDurationSeconds: typeof event.OriginalDurationSeconds === "number" ? event.OriginalDurationSeconds : 0,
+				eventType: typeof event.EventType === "string" ? event.EventType : "",
+				allianceId: typeof event.AllianceId === "number" ? event.AllianceId : 0,
+				submitterId
+			});
+		}
+	}
+	await db.transaction(async (tx) => {
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(${INGEST_LOCK_IDS.WORLD_MAP_DATA})`);
+		if (rawContests.length > 0) {
+			const nextSubmissionId = ((await tx.selectDistinct({ submissionId: schema.territoryConflictLog.submissionId }).from(schema.territoryConflictLog).orderBy(desc(schema.territoryConflictLog.submissionId)).limit(1))[0]?.submissionId ?? 0) + 1;
+			const transformedContests = rawContests.map((contest) => ({
+				...contest,
+				submissionId: nextSubmissionId
+			}));
+			await tx.insert(schema.territoryConflictLog).values(transformedContests).onConflictDoUpdate({
+				target: [
+					schema.territoryConflictLog.factionId,
+					schema.territoryConflictLog.targetFactionId,
+					schema.territoryConflictLog.territoryId,
+					schema.territoryConflictLog.type,
+					schema.territoryConflictLog.time
+				],
+				set: { updatedAt: sql`now()` }
+			});
+		}
+		if (parsedEvents.length > 0) {
+			const eventIds = parsedEvents.map((e) => e.id);
+			const previousEvents = await tx.select().from(schema.worldEvent).where(inArray(schema.worldEvent.id, eventIds));
+			const previousEventsMap = new Map(previousEvents.map((event) => [event.id, event]));
+			const transformedEvents = parsedEvents.map((event) => {
+				const progressHistory = [];
+				const previousEvent = previousEventsMap.get(event.id);
+				if (previousEvent) {
+					if (event.progress && !isEqual(event.progress, previousEvent.progress)) progressHistory.push({
+						date: previousEvent.updatedAt?.toISOString() ?? (/* @__PURE__ */ new Date()).toISOString(),
+						submitterId,
+						progress: previousEvent.progress ?? []
+					});
+					progressHistory.push(...previousEvent.progressHistory.toSorted((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+				}
+				return {
+					...event,
+					progressHistory
+				};
+			});
+			await tx.insert(schema.worldEvent).values(transformedEvents).onConflictDoUpdate({
+				target: schema.worldEvent.id,
+				set: {
+					updatedAt: sql`now()`,
+					startTime: sql`excluded.start_time`,
+					completeTime: sql`excluded.complete_time`,
+					completedFactions: sql`excluded.completed_factions`,
+					progress: sql`excluded.progress`,
+					progressHistory: sql`excluded.progress_history`,
+					rewardBuff: sql`excluded.reward_buff`,
+					rewardBuffAmount: sql`excluded.reward_buff_amount`,
+					rewardBuffHours: sql`excluded.reward_buff_hours`,
+					rewardMultiplier: sql`excluded.reward_multiplier`,
+					durationModifier: sql`excluded.duration_modifier`,
+					originalDurationSeconds: sql`excluded.original_duration_seconds`
+				}
+			});
+		}
+	});
+	return json({ success: true });
+};
+
+export { GET, POST };
+//# sourceMappingURL=_server.ts-BNGdNZew.js.map
