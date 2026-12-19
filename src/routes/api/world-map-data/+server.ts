@@ -1,6 +1,15 @@
 import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
 import { db, query } from '$lib/server/db';
+import {
+	INGEST_LOCK_IDS,
+	isNonEmptyString,
+	isRecord,
+	isSafeInt,
+	parseJsonBody,
+	parseOptionalInt,
+	parseValidDate,
+} from '$lib/server/api-security';
 import { schema } from '$lib/server/db/schema';
 import { desc, inArray, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
@@ -11,48 +20,166 @@ export const GET: RequestHandler = async () => {
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const rawJson = await request.json();
-	const submitterId: number = rawJson.submitterId;
+	const parsed = await parseJsonBody(request);
+	if (!parsed.ok) return parsed.response;
+
+	const rawJson = parsed.data;
+	if (!isRecord(rawJson) || !isRecord(rawJson.data)) {
+		return json({ success: false, message: 'Invalid world map payload.' }, { status: 400 });
+	}
+
+	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
 	const data = rawJson.data;
 
-	const conflictLast = await db
-		.selectDistinct({ submissionId: schema.territoryConflictLog.submissionId })
-		.from(schema.territoryConflictLog)
-		.orderBy(desc(schema.territoryConflictLog.submissionId))
-		.limit(1);
+	const rawContests: Array<{
+		factionId: number;
+		targetFactionId: number;
+		territoryId: number;
+		type: string;
+		time: Date;
+		submitterId: number;
+	}> = [];
 
-	const conflictLastSubmissionId = conflictLast[0]?.submissionId ?? 0;
-
-	// Territory conflict log
-	if (data?.factions) {
-		interface Contest {
-			factionId: number;
-			targetFactionId: number;
-			territoryId: number;
-			type: string;
-			time: Date;
-			submitterId: number;
-			submissionId: number;
+	if (data.factions !== undefined && data.factions !== null) {
+		if (!Array.isArray(data.factions)) {
+			return json({ success: false, message: 'Invalid factions array.' }, { status: 400 });
 		}
-
-		const transformedContests: Contest[] = [];
 		for (const faction of data.factions) {
+			if (!isRecord(faction) || !isSafeInt(faction.FactionId)) {
+				return json({ success: false, message: 'Invalid faction entry.' }, { status: 400 });
+			}
 			const factionId = faction.FactionId;
-			for (const contest of faction.RecentContests ?? []) {
-				transformedContests.push({
+			const recentContests = faction.RecentContests ?? [];
+			if (!Array.isArray(recentContests)) {
+				return json({ success: false, message: 'Invalid RecentContests array.' }, { status: 400 });
+			}
+			for (const contest of recentContests) {
+				if (
+					!isRecord(contest) ||
+					!isSafeInt(contest.TargetFactionId) ||
+					!isSafeInt(contest.LocationId) ||
+					!isNonEmptyString(contest.Type)
+				) {
+					return json({ success: false, message: 'Invalid contest entry.' }, { status: 400 });
+				}
+				const contestTime = parseValidDate(contest.Time);
+				if (!contestTime) {
+					return json({ success: false, message: 'Invalid contest timestamp.' }, { status: 400 });
+				}
+				rawContests.push({
 					factionId,
 					targetFactionId: contest.TargetFactionId,
 					territoryId: contest.LocationId,
 					type: contest.Type,
-					time: new Date(contest.Time),
+					time: contestTime,
 					submitterId,
-					submissionId: conflictLastSubmissionId + 1,
 				});
 			}
 		}
+	}
 
-		if (transformedContests.length > 0) {
-			await db
+	interface ParsedWorldEvent {
+		id: number;
+		name: string;
+		type: string;
+		rawObjectives: any[];
+		objectives: string;
+		description: string | null;
+		imageId: number;
+		startTime: Date;
+		endTime: Date;
+		completeTime: Date | null;
+		completedFactions: number[];
+		progress: any[];
+		rewards: any[];
+		rewardBuff: string;
+		rewardBuffAmount: number;
+		rewardBuffHours: number;
+		rewardMultiplier: number;
+		durationModifier: number;
+		originalDurationSeconds: number;
+		eventType: string;
+		allianceId: number;
+		submitterId: number;
+	}
+
+	const parsedEvents: ParsedWorldEvent[] = [];
+	if (data.events !== undefined && data.events !== null) {
+		if (!Array.isArray(data.events)) {
+			return json({ success: false, message: 'Invalid events array.' }, { status: 400 });
+		}
+		for (const event of data.events) {
+			if (!isRecord(event) || !isSafeInt(event.Id)) {
+				return json({ success: false, message: 'Invalid event entry.' }, { status: 400 });
+			}
+			const startTime = parseValidDate(event.StartTime);
+			const endTime = parseValidDate(event.EndTime);
+			if (!startTime || !endTime) {
+				return json(
+					{ success: false, message: `Invalid StartTime or EndTime for event ${event.Id}.` },
+					{ status: 400 },
+				);
+			}
+			let completeTime: Date | null = null;
+			if (event.CompleteTime !== undefined && event.CompleteTime !== null) {
+				completeTime = parseValidDate(event.CompleteTime);
+				if (!completeTime) {
+					return json(
+						{ success: false, message: `Invalid CompleteTime for event ${event.Id}.` },
+						{ status: 400 },
+					);
+				}
+			}
+
+			parsedEvents.push({
+				id: event.Id,
+				name: typeof event.Name === 'string' ? event.Name : '',
+				type: typeof event.Type === 'string' ? event.Type : '',
+				rawObjectives: Array.isArray(event.RawObjectives)
+					? event.RawObjectives
+					: isRecord(event.RawObjectives)
+						? (event.RawObjectives as any)
+						: [],
+				objectives: typeof event.Objectives === 'string' ? event.Objectives : '',
+				description: typeof event.Description === 'string' ? event.Description : null,
+				imageId: typeof event.ImageId === 'number' ? event.ImageId : 0,
+				startTime,
+				endTime,
+				completeTime,
+				completedFactions: Array.isArray(event.CompletedFactions) ? event.CompletedFactions : [],
+				progress: Array.isArray(event.Progress) ? event.Progress : [],
+				rewards: Array.isArray(event.Rewards) ? event.Rewards : [],
+				rewardBuff: typeof event.RewardBuff === 'string' ? event.RewardBuff : '',
+				rewardBuffAmount: typeof event.RewardBuffAmount === 'number' ? event.RewardBuffAmount : 0,
+				rewardBuffHours: typeof event.RewardBuffHours === 'number' ? event.RewardBuffHours : 0,
+				rewardMultiplier: typeof event.RewardMultiplier === 'number' ? event.RewardMultiplier : 0,
+				durationModifier: typeof event.DurationModifier === 'number' ? event.DurationModifier : 0,
+				originalDurationSeconds:
+					typeof event.OriginalDurationSeconds === 'number' ? event.OriginalDurationSeconds : 0,
+				eventType: typeof event.EventType === 'string' ? event.EventType : '',
+				allianceId: typeof event.AllianceId === 'number' ? event.AllianceId : 0,
+				submitterId,
+			});
+		}
+	}
+
+	await db.transaction(async (tx) => {
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(${INGEST_LOCK_IDS.WORLD_MAP_DATA})`);
+
+		if (rawContests.length > 0) {
+			const conflictLast = await tx
+				.selectDistinct({ submissionId: schema.territoryConflictLog.submissionId })
+				.from(schema.territoryConflictLog)
+				.orderBy(desc(schema.territoryConflictLog.submissionId))
+				.limit(1);
+
+			const nextSubmissionId = (conflictLast[0]?.submissionId ?? 0) + 1;
+			const transformedContests = rawContests.map((contest) => ({
+				...contest,
+				submissionId: nextSubmissionId,
+			}));
+
+			await tx
 				.insert(schema.territoryConflictLog)
 				.values(transformedContests)
 				.onConflictDoUpdate({
@@ -65,103 +192,41 @@ export const POST: RequestHandler = async ({ request }) => {
 					],
 					set: { updatedAt: sql`now()` },
 				});
-			console.log(`territoryConflictLog: inserted ${transformedContests.length} rows`);
-		}
-	}
-
-	// World events/missions
-	if (data?.events && Array.isArray(data.events)) {
-		interface WorldEvent {
-			id: number;
-			name: string;
-			type: string;
-			rawObjectives: any[];
-			objectives: string;
-			description: string | null;
-			imageId: number;
-			startTime: Date;
-			endTime: Date;
-			completeTime: Date | null;
-			completedFactions: number[];
-			progress: any[];
-			progressHistory: Array<{ date: string; submitterId: number; progress: any[] }>;
-			rewards: any[];
-			rewardBuff: string;
-			rewardBuffAmount: number;
-			rewardBuffHours: number;
-			rewardMultiplier: number;
-			durationModifier: number;
-			originalDurationSeconds: number;
-			eventType: string;
-			allianceId: number;
-			submitterId: number;
 		}
 
-		const eventIds = data.events.map((event: any) => event.Id);
-		const previousEvents = await db
-			.select()
-			.from(schema.worldEvent)
-			.where(inArray(schema.worldEvent.id, eventIds));
-		const previousEventsMap = new Map(previousEvents.map((event) => [event.id, event]));
-		console.log(`worldEvent: fetched ${previousEvents.length} previous events from database`);
+		if (parsedEvents.length > 0) {
+			const eventIds = parsedEvents.map((e) => e.id);
+			const previousEvents = await tx
+				.select()
+				.from(schema.worldEvent)
+				.where(inArray(schema.worldEvent.id, eventIds));
+			const previousEventsMap = new Map(previousEvents.map((event) => [event.id, event]));
 
-		const transformedEvents: WorldEvent[] = [];
-
-		for (const event of data.events) {
-			const completeTime = event.CompleteTime != null ? new Date(event.CompleteTime) : null;
-			const progressHistory: Array<{ date: string; submitterId: number; progress: any[] }> = [];
-			if (previousEventsMap.has(event.Id)) {
-				// console.log(`worldEvent: previous event found for event ${event.Id}`);
-				const previousEvent = previousEventsMap.get(event.Id);
-				if (event.Progress && !isEqual(event.Progress, previousEvent?.progress)) {
-					progressHistory.push({
-						date: previousEvent?.updatedAt?.toISOString() ?? new Date().toISOString(),
-						submitterId,
-						progress: previousEvent?.progress ?? [],
-					});
-					console.log(
-						`worldEvent: progress changed for event ${event.Id}, added to progressHistory`,
-					);
-				}
+			const transformedEvents = parsedEvents.map((event) => {
+				const progressHistory: Array<{ date: string; submitterId: number; progress: any[] }> = [];
+				const previousEvent = previousEventsMap.get(event.id);
 				if (previousEvent) {
+					if (event.progress && !isEqual(event.progress, previousEvent.progress)) {
+						progressHistory.push({
+							date: previousEvent.updatedAt?.toISOString() ?? new Date().toISOString(),
+							submitterId,
+							progress: previousEvent.progress ?? [],
+						});
+					}
 					progressHistory.push(
 						...previousEvent.progressHistory.toSorted(
-							// Recent first
 							(a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
 						),
 					);
 				}
-			}
 
-			transformedEvents.push({
-				id: event.Id,
-				name: event.Name ?? '',
-				type: event.Type ?? '',
-				rawObjectives: event.RawObjectives ?? {},
-				objectives: event.Objectives ?? '',
-				description: event.Description ?? null,
-				imageId: event.ImageId ?? 0,
-				startTime: new Date(event.StartTime),
-				endTime: new Date(event.EndTime),
-				completeTime,
-				completedFactions: Array.isArray(event.CompletedFactions) ? event.CompletedFactions : [],
-				progress: event.Progress ?? [],
-				progressHistory,
-				rewards: event.Rewards ?? [],
-				rewardBuff: event.RewardBuff ?? '',
-				rewardBuffAmount: event.RewardBuffAmount ?? 0,
-				rewardBuffHours: event.RewardBuffHours ?? 0,
-				rewardMultiplier: event.RewardMultiplier ?? 0,
-				durationModifier: event.DurationModifier ?? 0,
-				originalDurationSeconds: event.OriginalDurationSeconds ?? 0,
-				eventType: event.EventType ?? '',
-				allianceId: event.AllianceId ?? 0,
-				submitterId,
+				return {
+					...event,
+					progressHistory,
+				};
 			});
-		}
 
-		if (transformedEvents.length > 0) {
-			await db
+			await tx
 				.insert(schema.worldEvent)
 				.values(transformedEvents)
 				.onConflictDoUpdate({
@@ -181,9 +246,8 @@ export const POST: RequestHandler = async ({ request }) => {
 						originalDurationSeconds: sql`excluded.original_duration_seconds`,
 					},
 				});
-			console.log(`worldEvent: inserted/updated ${transformedEvents.length} rows`);
 		}
-	}
+	});
 
 	return json({ success: true });
 };

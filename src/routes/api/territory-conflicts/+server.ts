@@ -2,13 +2,39 @@ import type { RequestHandler } from './$types';
 import { json } from '@sveltejs/kit';
 import { db, query } from '$lib/server/db';
 import {
+	INGEST_LOCK_IDS,
+	isFiniteNumber,
+	isNonEmptyString,
+	isRecord,
+	isSafeInt,
+	parseJsonBody,
+	parseOptionalInt,
+} from '$lib/server/api-security';
+import {
 	territoryConflict,
 	territoryConflictModifier,
 	territoryConflictModifierPair,
 } from '$lib/server/db/schema';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
-import pullAllWith from 'lodash/pullAllWith';
 import uniqWith from 'lodash/uniqWith';
+
+interface ConflictModifierInput {
+	modifier: string;
+	amount: number;
+	additionalInfo: string | null;
+}
+
+interface ConflictInput {
+	territoryId: number;
+	factionId: number;
+	isDefender: boolean;
+	efforts: number;
+	goal: number;
+	additionalGoal: number;
+	wall: number;
+	leadersDeployedCount: number;
+}
 
 export const GET: RequestHandler = async () => {
 	const lastSubmissionId = (await query.getTerritoryConflictLastSubmissionId()).results[0]
@@ -18,21 +44,43 @@ export const GET: RequestHandler = async () => {
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const rawJson = await request.json();
+	const parsed = await parseJsonBody(request);
+	if (!parsed.ok) return parsed.response;
 
-	let submitterId = rawJson.submitterId ?? -1;
-	let newConflictModifiers: any[] = [];
-	let transformedConflicts: any[] = [];
-	let conflictModifierPairs: {
-		index: number;
-		modifiers: { modifier: string; amount: number; additionalInfo: string | null }[];
-	}[] = [];
+	const rawJson = parsed.data;
+	if (!isRecord(rawJson) || !Array.isArray(rawJson.data)) {
+		return json({ success: false, message: 'Invalid conflict payload.' }, { status: 400 });
+	}
 
-	// Transform conflicts to desired structure and collect modifiers.
+	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
+	const allModifiers: ConflictModifierInput[] = [];
+	const transformedConflicts: ConflictInput[] = [];
+	const conflictModifierPairs: Array<{ index: number; modifiers: ConflictModifierInput[] }> = [];
+
 	let conflictEntryCount = 0;
 	for (const conflict of rawJson.data) {
+		if (
+			!isRecord(conflict) ||
+			!isSafeInt(conflict.LocationId) ||
+			!isRecord(conflict.Attacker) ||
+			!isRecord(conflict.Defender)
+		) {
+			return json({ success: false, message: 'Invalid conflict entry.' }, { status: 400 });
+		}
+
 		const territoryId = conflict.LocationId;
 		for (const [index, side] of [conflict.Attacker, conflict.Defender].entries()) {
+			if (
+				!isSafeInt(side.FactionId) ||
+				!isSafeInt(side.Efforts) ||
+				!isSafeInt(side.Goal) ||
+				!isSafeInt(side.AdditionalGoal) ||
+				!isSafeInt(side.Wall) ||
+				!isSafeInt(side.LeaderVoteLevel)
+			) {
+				return json({ success: false, message: 'Invalid conflict side entry.' }, { status: 400 });
+			}
+
 			transformedConflicts.push({
 				territoryId,
 				factionId: side.FactionId,
@@ -43,131 +91,141 @@ export const POST: RequestHandler = async ({ request }) => {
 				wall: side.Wall,
 				leadersDeployedCount: side.LeaderVoteLevel,
 			});
-			if (side.Modifiers.length) {
-				// console.log(side.Modifiers);
-				newConflictModifiers = newConflictModifiers.concat(
-					side.Modifiers.map(transformModifiersFunction),
-				);
+
+			const rawModifiers = side.Modifiers === undefined || side.Modifiers === null ? [] : side.Modifiers;
+			if (!Array.isArray(rawModifiers)) {
+				return json({ success: false, message: 'Invalid conflict modifiers.' }, { status: 400 });
+			}
+
+			if (rawModifiers.length > 0) {
+				const parsedModifiers: ConflictModifierInput[] = [];
+				for (const mod of rawModifiers) {
+					if (!isRecord(mod) || !isNonEmptyString(mod.Modifier) || !isFiniteNumber(mod.Amount)) {
+						return json({ success: false, message: 'Invalid modifier entry.' }, { status: 400 });
+					}
+					const additionalInfo =
+						mod.AdditionalInfo === null || mod.AdditionalInfo === undefined
+							? null
+							: String(mod.AdditionalInfo);
+					parsedModifiers.push({
+						modifier: mod.Modifier,
+						amount: Number(mod.Amount.toFixed(2)),
+						additionalInfo,
+					});
+				}
+				allModifiers.push(...parsedModifiers);
 				conflictModifierPairs.push({
 					index: conflictEntryCount,
-					modifiers: side.Modifiers.map(transformModifiersFunction),
+					modifiers: parsedModifiers,
 				});
 			}
+
 			conflictEntryCount++;
 		}
 	}
 
-	// MODIFIERS
-	// Transform key names and format amount to 2 decimal places.
-	function transformModifiersFunction(modifier: any) {
-		return {
-			modifier: modifier.Modifier,
-			amount: Number(Number(modifier.Amount).toFixed(2)),
-			additionalInfo: modifier.AdditionalInfo,
-		};
-	}
-	// Remove duplicate modifiers.
-	newConflictModifiers = uniqWith(newConflictModifiers, isEqual);
-	// console.log("foundConflictModifiers: ", newConflictModifiers);
-	// Transform results for comparison.
-	const modifiersComparisionFunction = (item: any) => {
-		const { modifier, amount, additionalInfo } = item;
-		return { modifier, amount, additionalInfo };
-	};
-	let dbConflictModifiers = (await query.getTerritoryConflictModifiers()).results;
-	// Remove existing modifiers.
-	let modifiersNotInTable = pullAllWith(
-		newConflictModifiers,
-		dbConflictModifiers.map(modifiersComparisionFunction),
-		isEqual,
-	);
-	// console.log("modifiersNotInTable: ", modifiersNotInTable);
-	// Add submitter ID.
-	modifiersNotInTable = modifiersNotInTable.map((modifier) => ({
-		...modifier,
-		submitterId,
-	}));
-	// Upload new conflict modifiers and get new, if any.
-	if (newConflictModifiers.length > 0) {
-		await db
-			.insert(territoryConflictModifier)
-			.values(modifiersNotInTable)
-			.onConflictDoNothing();
-		dbConflictModifiers = (await query.getTerritoryConflictModifiers()).results;
-	}
-
-	// CONFLICTS
-	// Get the last conflict submission to compare to.
-	const lastSubmissionId = (await query.getTerritoryConflictLastSubmissionId()).results[0]
-		.submissionId;
-	const lastConflicts = (await query.getTerritoryConflicts(lastSubmissionId)).results
-		// Return certain keys.
-		.map((conflict) => {
-			const {
-				territoryId,
-				factionId,
-				isDefender,
-				efforts,
-				goal,
-				additionalGoal,
-				wall,
-				leadersDeployedCount,
-			} = conflict;
-			return {
-				territoryId,
-				factionId,
-				isDefender,
-				efforts,
-				goal,
-				additionalGoal,
-				wall,
-				leadersDeployedCount,
-			};
-		});
-	if (isEqual(transformedConflicts, lastConflicts)) {
-		return json({ success: true, message: 'Current. Database not updated.' });
-	}
-	// Add the submission ID and submitter ID to the input data.
-	transformedConflicts = transformedConflicts.map((conflict: any) => ({
-		...conflict,
-		submissionId: lastSubmissionId + 1,
-		submitterId,
-	}));
 	if (transformedConflicts.length === 0) {
-		return json({ success: false, message: 'No conflicts.' });
+		return json({ success: false, message: 'No conflicts.' }, { status: 400 });
 	}
-	// Insert transformed conflicts and get the IDs of the inserted rows.
-	let returnedIds = await db
-		.insert(territoryConflict)
-		.values(transformedConflicts)
-		.onConflictDoNothing()
-		.returning({ id: territoryConflict.id });
-	// console.log("returnedIds: ", returnedIds);
-	// console.log("conflictModifierPairs: ", conflictModifierPairs);
 
-	// MODIFIERS
-	// Transform index to conflictIDs to assign conflict modifier pairs and insert.
-	if (conflictModifierPairs.length > 0) {
-		let tranformedConflictModifierPairs = [];
-		for (const conflictModifierPair of conflictModifierPairs) {
-			for (const modifier of conflictModifierPair.modifiers) {
-				let modifierId = dbConflictModifiers.find(
-					(item) =>
-						item.modifier === modifier.modifier &&
-						item.amount === modifier.amount &&
-						item.additionalInfo === modifier.additionalInfo,
-				)?.id;
-				if (modifierId) {
-					let returnedId = returnedIds[conflictModifierPair.index].id;
-					tranformedConflictModifierPairs.push({ conflictId: returnedId, modifierId });
-				}
+	const uniqueInputModifiers = uniqWith(allModifiers, isEqual);
+
+	const result = await db.transaction(async (tx) => {
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(${INGEST_LOCK_IDS.TERRITORY_CONFLICTS})`);
+
+		let dbConflictModifiers = await tx.select().from(territoryConflictModifier);
+		if (uniqueInputModifiers.length > 0) {
+			const existingKeys = new Set(
+				dbConflictModifiers.map(
+					(m) => `${m.modifier}\0${Number(m.amount).toFixed(2)}\0${m.additionalInfo ?? ''}`,
+				),
+			);
+			const modifiersNotInTable = uniqueInputModifiers
+				.filter(
+					(m) => !existingKeys.has(`${m.modifier}\0${m.amount.toFixed(2)}\0${m.additionalInfo ?? ''}`),
+				)
+				.map((m) => ({ ...m, submitterId }));
+
+			if (modifiersNotInTable.length > 0) {
+				await tx.insert(territoryConflictModifier).values(modifiersNotInTable).onConflictDoNothing();
+				dbConflictModifiers = await tx.select().from(territoryConflictModifier);
 			}
 		}
-		// console.log("tranformedConflictModifierPairs: ", tranformedConflictModifierPairs);
-		await db
-			.insert(territoryConflictModifierPair)
-			.values(tranformedConflictModifierPairs)
-			.onConflictDoNothing();
-	}
-	return json({ success: true });
+
+		const [lastRow] = await tx
+			.select({ submissionId: territoryConflict.submissionId })
+			.from(territoryConflict)
+			.orderBy(desc(territoryConflict.submissionId))
+			.limit(1);
+		const lastSubmissionId = lastRow?.submissionId ?? 0;
+
+		const lastConflicts = await tx
+			.select({
+				territoryId: territoryConflict.territoryId,
+				factionId: territoryConflict.factionId,
+				isDefender: territoryConflict.isDefender,
+				efforts: territoryConflict.efforts,
+				goal: territoryConflict.goal,
+				additionalGoal: territoryConflict.additionalGoal,
+				wall: territoryConflict.wall,
+				leadersDeployedCount: territoryConflict.leadersDeployedCount,
+			})
+			.from(territoryConflict)
+			.where(eq(territoryConflict.submissionId, lastSubmissionId))
+			.orderBy(asc(territoryConflict.territoryId), asc(territoryConflict.isDefender));
+
+		if (isEqual(transformedConflicts, lastConflicts)) {
+			return { success: true, message: 'Current. Database not updated.' };
+		}
+
+		const rowsToInsert = transformedConflicts.map((conflict) => ({
+			...conflict,
+			submissionId: lastSubmissionId + 1,
+			submitterId,
+		}));
+
+		const returnedIds = await tx
+			.insert(territoryConflict)
+			.values(rowsToInsert)
+			.returning({ id: territoryConflict.id });
+
+		if (returnedIds.length !== rowsToInsert.length) {
+			throw new Error('Unexpected conflict insert count.');
+		}
+
+		if (conflictModifierPairs.length > 0) {
+			const modifierLookup = new Map<string, number>();
+			for (const item of dbConflictModifiers) {
+				modifierLookup.set(
+					`${item.modifier}\0${Number(item.amount).toFixed(2)}\0${item.additionalInfo ?? ''}`,
+					item.id,
+				);
+			}
+
+			const pairsToInsert: Array<{ conflictId: number; modifierId: number }> = [];
+			for (const conflictModifierPair of conflictModifierPairs) {
+				const returnedRow = returnedIds[conflictModifierPair.index];
+				if (!returnedRow) continue;
+				for (const modifier of conflictModifierPair.modifiers) {
+					const modifierId = modifierLookup.get(
+						`${modifier.modifier}\0${modifier.amount.toFixed(2)}\0${modifier.additionalInfo ?? ''}`,
+					);
+					if (modifierId) {
+						pairsToInsert.push({ conflictId: returnedRow.id, modifierId });
+					}
+				}
+			}
+
+			if (pairsToInsert.length > 0) {
+				await tx
+					.insert(territoryConflictModifierPair)
+					.values(pairsToInsert)
+					.onConflictDoNothing();
+			}
+		}
+
+		return { success: true };
+	});
+
+	return json(result);
 };

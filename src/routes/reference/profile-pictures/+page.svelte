@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	let profilePictures = page.data.profilePictures;
+	import { Badge } from '$lib/components/ui/badge';
+	import SafeFormattedText from '$lib/components/SafeFormattedText.svelte';
+	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+
+	let { data } = $props();
+	let profilePictures = $derived(data.profilePictures);
 
 	const assets = import.meta.glob('$lib/assets/items/profile-pictures/*.webp', { eager: true });
 
@@ -16,11 +21,14 @@
 <p>
 	Profile pictures sorted by ID. There are {profilePictures.length} profile pictures.
 	<br />
-	<i>
-		2023-12-19. Data source: cachedRepository.json. Not sure if "Release Valve" is real, no image
-		for "Colorful Jerks".
-	</i>
+	<i>Not sure if "Release Valve" is real, no image for "Colorful Jerks".</i>
 </p>
+
+<ServerConfigVersionSelect
+	versions={data.serverConfig.versions}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>
 
 <table>
 	{#each profilePictures as profilePicture}
@@ -36,8 +44,15 @@
 					/>
 				</td>
 				<td>
-					<h3 class="mt-0">{profilePicture.name}</h3>
-					<p>{@html profilePicture.descriptionTextEn}</p>
+					<h3 class="mt-0">
+						{profilePicture.name}
+						{#if profilePicture.changeType === 'added'}
+							<Badge class="ml-2">Added</Badge>
+						{:else if profilePicture.changeType === 'modified'}
+							<Badge variant="secondary" class="ml-2">Modified</Badge>
+						{/if}
+					</h3>
+					<p><SafeFormattedText text={profilePicture.descriptionTextEn} /></p>
 				</td>
 			</tr>
 		</tbody>

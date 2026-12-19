@@ -30,7 +30,7 @@ export const load = (async ({ params, url }) => {
 		error(404, 'Not found.');
 	}
 
-	const worldLocations: any = (await query.getEntityWorldLocations()).results[0].json;
+	const worldLocations: any = (await query.getEntityWorldLocations()).results[0]?.json ?? [];
 	// console.log(worldLocations);
 	const conflictIds = conflicts.results.map((item) => item.id);
 	const conflictModifiers = await query.getTerritoryConflictModifiersByConflictId(conflictIds);

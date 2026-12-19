@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Badge } from '$lib/components/ui/badge';
-	import { clanRoles, formatDate, timeAgo } from '$lib/shared';
+	import { clanRoles, formatDate, parsePlayerName, timeAgo } from '$lib/shared';
 
 	let { data } = $props();
 	let clan = $derived(data.clan.results[0]);
@@ -46,7 +46,7 @@
 	<ul class="list-inside list-decimal">
 		{#each data.members.results as member}
 			<li>
-				<a href="/players/{member.id}">{member.name.slice(0, -5)}</a>
+				<a href="/players/{member.id}">{parsePlayerName(member.name).displayName}</a>
 				{#if member.clanRole < 2}<span> ({clanRoles[member.clanRole]})</span>{/if}
 				<span class="text-yellow-900"> ({timeAgo(member.lastOnline)})</span>
 			</li>

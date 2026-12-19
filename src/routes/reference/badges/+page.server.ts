@@ -1,40 +1,44 @@
 import type { PageServerLoad } from './$types';
-import cachedRepositoryJson from '$lib/data/cachedRepository.json';
+import {
+	getEntityChangeTypesForVersion,
+	getItemsByTypeForVersion,
+	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
+} from '$lib/server/server-config';
 
-type Item = {
-	Type: string;
-	Name: string;
-	NameText?: { En?: string };
-	DescriptionText?: { En?: string };
-	Id: number | string;
-};
+export const load = (async ({ url, setHeaders }) => {
+	const title = 'Badges';
+	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-type CachedRepository = {
-	'Muse.Goi2.Entity.Item': Item[];
-};
+	const [items, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsByTypeForVersion(serverConfig.selectedVersion.id, 'BADGE'),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
-const cachedRepository = cachedRepositoryJson as CachedRepository;
+	const changesById = new Map<string, 'added' | 'modified'>();
+	for (const change of changes) {
+		if (change.changeType !== 'removed') {
+			changesById.set(change.entityKey, change.changeType);
+		}
+	}
 
-let badges = cachedRepository['Muse.Goi2.Entity.Item']
-	.filter((item) => item.Type === 'BADGE')
-	.map((item) => {
-		return {
-			name: item.Name,
-			nameTextEn: item.NameText?.En || '',
-			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.Id,
-		};
-	});
-
-// generate list of filenames
-// console.log(JSON.stringify(badges.map(item => `item${item.id}.png`)))
-
-export const load = (async ({ url }) => {
-	let title = 'Badges';
+	const badges = items.map((item) => ({
+		name: item.Name,
+		nameTextEn: item.NameText?.En || '',
+		descriptionTextEn: item.DescriptionText?.En || 'No description.',
+		id: item.Id,
+		changeType: changesById.get(String(item.Id)) ?? null,
+	}));
 
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		badges,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

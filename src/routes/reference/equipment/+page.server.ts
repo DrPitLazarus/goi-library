@@ -1,41 +1,46 @@
 import type { PageServerLoad } from './$types';
-import cachedRepositoryJson from '$lib/data/cachedRepository.json';
+import {
+	getEntityChangeTypesForVersion,
+	getSkillConfigsRawForVersion,
+	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
+} from '$lib/server/server-config';
 
-type SkillConfigItem = {
-	Name: string;
-	NameText?: { En?: string };
-	DescriptionText?: { En?: string };
-	ActivationId: number;
-	Type: string;
-};
+export const load = (async ({ url, setHeaders }) => {
+	const title = 'Equipment';
+	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-type CachedRepository = {
-	'Muse.Goi2.Entity.SkillConfig': SkillConfigItem[];
-};
+	const [skills, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getSkillConfigsRawForVersion(serverConfig.selectedVersion.id),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('SkillConfig', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
-const cachedRepository = cachedRepositoryJson as CachedRepository;
+	const changesById = new Map<string, 'added' | 'modified'>();
+	for (const change of changes) {
+		if (change.changeType !== 'removed') {
+			changesById.set(change.entityKey, change.changeType);
+		}
+	}
 
-let equipment = cachedRepository['Muse.Goi2.Entity.SkillConfig']
-	.filter((item) => !item.Name.startsWith('ai') && !item.Name.startsWith('coop'))
-	.map((item) => {
-		return {
+	const equipment = skills
+		.filter((item) => !item.Name.startsWith('ai') && !item.Name.startsWith('coop'))
+		.map((item) => ({
 			nameTextEn: item.NameText?.En || '',
 			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.ActivationId,
+			id: Number(item.ActivationId),
 			type: item.Type,
-		};
-	});
-// .sort((a, b) => a.id - b.id);
-
-// generate list of filenames
-// console.log(JSON.stringify(equipment.map(item => `skill${item.id}.png`)))
-
-export const load = (async ({ url }) => {
-	let title = 'Equipment';
+			changeType: changesById.get(String(item.ActivationId)) ?? null,
+		}));
 
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		equipment,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

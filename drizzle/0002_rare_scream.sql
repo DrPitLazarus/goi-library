@@ -1,0 +1,1 @@
+CREATE INDEX "sce_type_data_type_idx" ON "server_config_entity" USING btree ("entity_type",("data"->>'Type'));

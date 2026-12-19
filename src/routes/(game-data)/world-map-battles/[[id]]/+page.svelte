@@ -112,7 +112,10 @@
 	}
 
 	function getTerritoryNameById(territoryId: number) {
-		return data.worldLocations.find((item: any) => item.Id === territoryId).Name;
+		return (
+			data.worldLocations.find((item: any) => item.Id === territoryId)?.Name ??
+			`Territory #${territoryId}`
+		);
 	}
 
 	function getModifiersByConflictId(conflictId: number) {
@@ -125,46 +128,27 @@
 		);
 	}
 
-	function formatConflictLog(conflictLog: (typeof data.conflictLogs.results)[0]) {
-		let title = '';
-		let message = '';
-		let factionName = factionNames[conflictLog.factionId];
-		factionName = `<span class="${factionIdAndStyleClass[conflictLog.factionId]}">${factionName}</span>`;
-		let targetFactionName = factionNames[conflictLog.targetFactionId];
-		targetFactionName = `<span class="${factionIdAndStyleClass[conflictLog.targetFactionId]}">${targetFactionName}</span>`;
-		let territoryName = getTerritoryNameById(conflictLog.territoryId);
+	function getConflictLogTitle(conflictLog: (typeof data.conflictLogs.results)[0]) {
+		const territoryName = getTerritoryNameById(conflictLog.territoryId);
 		switch (conflictLog.type) {
 			case 'StartAttack':
 			case 'StartExtraAttack':
-				title = `${territoryName} Attack Opened`;
-				message = `${factionName} has begun attacking ${targetFactionName} at ${territoryName}.`;
-				break;
+				return `${territoryName} Attack Opened`;
 			case 'StartDefend':
-				title = `${territoryName} Defense Opened`;
-				message = `${factionName} has begun defending against ${targetFactionName} at ${territoryName}.`;
-				break;
+				return `${territoryName} Defense Opened`;
 			case 'GainedControl':
-				title = `${territoryName} Won!`;
-				message = `${factionName} has conquered ${targetFactionName} at ${territoryName}.`;
-				break;
+				return `${territoryName} Won!`;
 			case 'LostControl':
-				title = `${territoryName} Lost...`;
-				message = `${factionName} has lost control of ${territoryName} to ${targetFactionName}.`;
-				break;
+				return `${territoryName} Lost...`;
 			case 'SuccessDefend':
-				title = `${territoryName} Defended!`;
-				message = `${factionName} has successfully defended ${territoryName} against ${targetFactionName}.`;
-				break;
+				return `${territoryName} Defended!`;
 			case 'FailAttack':
-				title = `${territoryName} Attack Failed...`;
-				message = `${factionName} has failed in its attack on ${targetFactionName} at ${territoryName}.`;
-				break;
+				return `${territoryName} Attack Failed...`;
 			case 'Confiscated':
-				title = `${territoryName} Contest Canceled!`;
-				message = `Contest between ${factionName} and ${targetFactionName} at ${territoryName} was 
-				removed because attacker was no longer adjacent to it. Efforts from both sides were moved to new contest.`;
+				return `${territoryName} Contest Canceled!`;
+			default:
+				return territoryName;
 		}
-		return { title, message };
 	}
 
 	function getProgress(item: (typeof conflicts)[0]) {
@@ -275,14 +259,38 @@
 	</Card.Content>
 </Card.Root>
 
+{#snippet factionBadge(factionId: number)}
+	<span class={factionIdAndStyleClass[factionId] ?? ''}>
+		{factionNames[factionId] ?? `Faction #${factionId}`}
+	</span>
+{/snippet}
+
+{#snippet conflictLogMessage(log: (typeof data.conflictLogs.results)[0])}
+	{@const territoryName = getTerritoryNameById(log.territoryId)}
+	{#if log.type === 'StartAttack' || log.type === 'StartExtraAttack'}
+		{@render factionBadge(log.factionId)} has begun attacking {@render factionBadge(log.targetFactionId)} at {territoryName}.
+	{:else if log.type === 'StartDefend'}
+		{@render factionBadge(log.factionId)} has begun defending against {@render factionBadge(log.targetFactionId)} at {territoryName}.
+	{:else if log.type === 'GainedControl'}
+		{@render factionBadge(log.factionId)} has conquered {@render factionBadge(log.targetFactionId)} at {territoryName}.
+	{:else if log.type === 'LostControl'}
+		{@render factionBadge(log.factionId)} has lost control of {territoryName} to {@render factionBadge(log.targetFactionId)}.
+	{:else if log.type === 'SuccessDefend'}
+		{@render factionBadge(log.factionId)} has successfully defended {territoryName} against {@render factionBadge(log.targetFactionId)}.
+	{:else if log.type === 'FailAttack'}
+		{@render factionBadge(log.factionId)} has failed in its attack on {@render factionBadge(log.targetFactionId)} at {territoryName}.
+	{:else if log.type === 'Confiscated'}
+		Contest between {@render factionBadge(log.factionId)} and {@render factionBadge(log.targetFactionId)} at {territoryName} was removed because attacker was no longer adjacent to it. Efforts from both sides were moved to new contest.
+	{/if}
+{/snippet}
+
 <Card.Root class="my-4">
 	<Card.Content>
 		<h2 class="mt-0!" id="event-log"><a href="#event-log">Event Log</a></h2>
 		{#each data.conflictLogs.results.filter((item) => item.factionId === selectedPerspectiveFactionId) as log}
-			{@const formattedLog = formatConflictLog(log)}
 			<div class="event-entry">
-				<h3>{formattedLog.title}</h3>
-				<p>{@html formattedLog.message}</p>
+				<h3>{getConflictLogTitle(log)}</h3>
+				<p>{@render conflictLogMessage(log)}</p>
 				<p>
 					{timeAgo(log.time)}
 					<span class="text-yellow-900">({formatDate(log.time)})</span>

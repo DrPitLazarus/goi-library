@@ -38,11 +38,20 @@
 	<li><a href="reference/titles">Titles</a></li>
 </ul>
 
-<h3>Game Data [Old]</h3>
+<h3>Server Config</h3>
 <ul class="mt-2 ml-6 list-disc">
+	<li><a href="server-config">Version History</a></li>
+	<li><a href="server-config/compare">Compare Versions</a></li>
+	<li><a href="server-config/explorer">Entity Explorer</a></li>
 	<li><a href="game-data/difficulty-levels">Difficulty Levels</a></li>
 	<li><a href="game-data/float-constants">Float Constants</a></li>
+	<li><a href="game-data/ship-models">Ship Models</a></li>
 	<li><a href="game-data/skills">Skills</a></li>
 	<li><a href="game-data/system-configuration">System Configuration</a></li>
 	<li><a href="game-data/text">Text</a></li>
+</ul>
+
+<h3>Tools</h3>
+<ul class="mt-2 ml-6 list-disc">
+	<li><a href="damage-calculator">Damage Calculator</a></li>
 </ul>

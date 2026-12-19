@@ -1,37 +1,43 @@
 import type { PageServerLoad } from './$types';
-import cachedRepositoryJson from '$lib/data/cachedRepository.json';
+import {
+	getEntityChangeTypesForVersion,
+	getItemsByDecorationTypeForVersion,
+	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
+} from '$lib/server/server-config';
 
-type Item = {
-	Name: string;
-	DescriptionText?: { En?: string };
-	Id: string | number;
-	DecorationType?: string;
-};
+export const load = (async ({ url, setHeaders }) => {
+	const title = 'Themes';
+	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-type CachedRepository = {
-	'Muse.Goi2.Entity.Item': Item[];
-};
+	const [items, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsByDecorationTypeForVersion(serverConfig.selectedVersion.id, 'Theme'),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
-const cachedRepository = cachedRepositoryJson as CachedRepository;
+	const changesById = new Map<string, 'added' | 'modified'>();
+	for (const change of changes) {
+		if (change.changeType !== 'removed') {
+			changesById.set(change.entityKey, change.changeType);
+		}
+	}
 
-let themes = cachedRepository['Muse.Goi2.Entity.Item']
-	.filter((item) => item.DecorationType === 'Theme')
-	.map((item) => {
-		return {
-			name: item.Name,
-			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.Id,
-		};
-	});
+	const themes = items.map((item) => ({
+		name: item.Name,
+		descriptionTextEn: item.DescriptionText?.En || 'No description.',
+		id: item.Id,
+		changeType: changesById.get(String(item.Id)) ?? null,
+	}));
 
-// generate list of decal filenames
-// console.log(JSON.stringify(themes.map(item => `item${item.id}.png`)))
-
-export const load = (async ({ url }) => {
-	let title = 'Themes';
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		themes,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

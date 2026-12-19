@@ -1,38 +1,43 @@
 import type { PageServerLoad } from './$types';
-import cachedRepositoryJson from '$lib/data/cachedRepository.json';
+import {
+	getEntityChangeTypesForVersion,
+	getItemsByTypeForVersion,
+	resolveServerConfigVersion,
+	setServerConfigCacheHeaders,
+} from '$lib/server/server-config';
 
-type Item = {
-	Name: string;
-	DescriptionText?: { En?: string };
-	Id: number | string;
-	Type: string;
-};
+export const load = (async ({ url, setHeaders }) => {
+	const title = 'Profile Pictures';
+	const serverConfig = await resolveServerConfigVersion(url);
+	setServerConfigCacheHeaders(setHeaders, serverConfig);
 
-type CachedRepository = {
-	'Muse.Goi2.Entity.Item': Item[];
-};
+	const [items, changes] = serverConfig.selectedVersion
+		? await Promise.all([
+				getItemsByTypeForVersion(serverConfig.selectedVersion.id, 'PROFILE_PICTURE'),
+				serverConfig.isInitialVersion
+					? Promise.resolve([])
+					: getEntityChangeTypesForVersion('Item', serverConfig.selectedVersion.id),
+			])
+		: [[], []];
 
-const cachedRepository = cachedRepositoryJson as CachedRepository;
+	const changesById = new Map<string, 'added' | 'modified'>();
+	for (const change of changes) {
+		if (change.changeType !== 'removed') {
+			changesById.set(change.entityKey, change.changeType);
+		}
+	}
 
-let profilePictures = cachedRepository['Muse.Goi2.Entity.Item']
-	.filter((item) => item.Type === 'PROFILE_PICTURE')
-	.map((item) => {
-		return {
-			name: item.Name,
-			descriptionTextEn: item.DescriptionText?.En || 'No description.',
-			id: item.Id,
-		};
-	});
-
-// generate list of filenames
-// console.log(JSON.stringify(profilePictures.map(item => `item${item.id}.png`)))
-
-export const load = (async ({ url }) => {
-	let title = 'Profile Pictures';
+	const profilePictures = items.map((item) => ({
+		name: item.Name,
+		descriptionTextEn: item.DescriptionText?.En || 'No description.',
+		id: item.Id,
+		changeType: changesById.get(String(item.Id)) ?? null,
+	}));
 
 	return {
 		title,
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		profilePictures,
+		serverConfig,
 	};
 }) satisfies PageServerLoad;

@@ -44,6 +44,19 @@ export const formatLevels = (ranks: any) => {
 	return `P${formatLevel(ranks.Pilot)} G${formatLevel(ranks.Gunner)} E${formatLevel(ranks.Engineer)}`;
 };
 
+export const parsePlayerName = (
+	rawName: string,
+): { displayName: string; platform: string | null } => {
+	const match = /\s+\[([^\]]+)\]$/.exec(rawName);
+	if (!match || match.index === undefined) {
+		return { displayName: rawName, platform: null };
+	}
+	return {
+		displayName: rawName.slice(0, match.index),
+		platform: match[1],
+	};
+};
+
 export const hidePcFromPlayerName = (playerName: string) => {
-	return playerName.replace(' [PC]', '');
-}
+	return parsePlayerName(playerName).displayName;
+};

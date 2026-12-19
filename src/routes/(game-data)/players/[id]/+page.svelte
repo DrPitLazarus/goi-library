@@ -6,6 +6,7 @@
 		formatDate,
 		formatDuration,
 		formatLevels,
+		parsePlayerName,
 		timeAgo,
 	} from '$lib/shared';
 
@@ -59,7 +60,7 @@
 		{/if}
 	</p>
 	<p>Faction: {factionNames[player.factionId ?? 0]}</p>
-	<p>Platform: {player.name.slice(-3, -1)}</p>
+	<p>Platform: {parsePlayerName(player.name).platform ?? 'Unknown'}</p>
 </div>
 
 <div class="mt-4">

@@ -211,4 +211,7 @@ table {
 	td {
 		@apply px-2;
 	}
+	tbody tr:not([data-slot='table-row']) {
+		@apply transition-colors hover:bg-muted/50;
+	}
 }
