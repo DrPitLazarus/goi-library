@@ -1,5 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
-import { checkWriteRateLimit, requireIngestAuth } from '$lib/server/api-security';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { checkWriteRateLimit, requireIngestAuth } from '#lib/server/api-security.ts';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

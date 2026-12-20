@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { appName } from '$lib/shared';
+	import { appName } from '#lib/shared.ts';
 </script>
 
 <svelte:head>

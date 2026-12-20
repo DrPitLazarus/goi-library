@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
-	import ShipGunArcDiagram, { GUN_DIAGRAM_COLORS } from '$lib/components/ShipGunArcDiagram.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import ShipGunArcDiagram, { GUN_DIAGRAM_COLORS } from '#lib/components/ShipGunArcDiagram.svelte';
 
 	let { data } = $props();
 
@@ -16,13 +16,14 @@
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function buildCurrentUrl(updates?: { category?: 'all' | 'player' | 'npc'; q?: string }): string {
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 
 		const nextCategory = updates?.category !== undefined ? updates.category : categoryFilter;
 		if (!nextCategory || nextCategory === 'all') params.delete('category');
 		else params.set('category', nextCategory);
 
 		const nextQ = (updates?.q !== undefined ? updates.q : searchQuery).trim();
+
 		if (!nextQ) params.delete('q');
 		else params.set('q', nextQ);
 
@@ -32,7 +33,7 @@
 	function setCategoryFilter(next: 'all' | 'player' | 'npc') {
 		if (categoryFilter === next) return;
 		categoryFilter = next;
-		replaceState(buildCurrentUrl({ category: next }), page.state);
+		goto(buildCurrentUrl({ category: next }), { shallow: true, replace: true, state: page.state });
 	}
 
 	function handleSearchInput() {
@@ -41,7 +42,11 @@
 		}
 		searchDebounceTimer = setTimeout(() => {
 			searchDebounceTimer = null;
-			replaceState(buildCurrentUrl({ q: searchQuery }), page.state);
+			goto(buildCurrentUrl({ q: searchQuery }), {
+				shallow: true,
+				replace: true,
+				state: page.state,
+			});
 		}, 200);
 	}
 
@@ -75,6 +80,7 @@
 			if (categoryFilter === 'player' && !ship.isPlayerShip) return false;
 			if (categoryFilter === 'npc' && ship.isPlayerShip) return false;
 			if (!q) return true;
+
 			return (
 				ship.name.toLowerCase().includes(q) ||
 				ship.nameEn.toLowerCase().includes(q) ||
@@ -157,7 +163,7 @@
 />
 
 {#if data.serverConfig.selectedVersion}
-	<p class="text-muted-foreground mb-3 text-sm">
+	<p class="mb-3 text-sm text-muted-foreground">
 		{data.ships.length.toLocaleString()} items
 		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
 			— {changeSummaryParts.join(', ')} in this version
@@ -196,11 +202,11 @@
 	/>
 </div>
 
-<p class="text-muted-foreground mb-4 text-sm">
+<p class="mb-4 text-sm text-muted-foreground">
 	Showing {filteredShips.length.toLocaleString()} of {data.ships.length.toLocaleString()} ships
 </p>
 
-{#snippet partsTable(parts: typeof data.ships[number]['parts'])}
+{#snippet partsTable(parts: (typeof data.ships)[number]['parts'])}
 	<div class="overflow-x-auto">
 		<table class="w-full text-sm">
 			<thead>
@@ -247,9 +253,9 @@
 					{ship.nameEn || ship.name}
 				</h2>
 				{#if ship.nameEn && ship.nameEn !== ship.name}
-					<span class="text-muted-foreground font-mono text-sm">({ship.name})</span>
+					<span class="font-mono text-sm text-muted-foreground">({ship.name})</span>
 				{/if}
-				<span class="text-muted-foreground font-mono text-sm">#{ship.id}</span>
+				<span class="font-mono text-sm text-muted-foreground">#{ship.id}</span>
 				<Badge variant={ship.isPlayerShip ? 'default' : 'secondary'}>
 					{ship.isPlayerShip ? 'Player' : 'Alliance / NPC'}
 				</Badge>
@@ -262,20 +268,18 @@
 					<Badge variant="secondary">Modified</Badge>
 				{/if}
 				<div class="ml-auto flex flex-wrap items-center gap-2">
-					<span class="text-muted-foreground text-sm">
+					<span class="text-sm text-muted-foreground">
 						Crew: {ship.crewLimit}
 						{#if ship.difficulty}
 							· {ship.difficulty}
 						{/if}
 					</span>
-					<Button variant="outline" size="sm" href={buildExplorerUrl(ship.id)}>
-						View Entity
-					</Button>
+					<Button variant="outline" size="sm" href={buildExplorerUrl(ship.id)}>View Entity</Button>
 				</div>
 			</div>
 
 			{#if ship.descriptionEn}
-				<p class="text-muted-foreground mt-2 text-sm">{ship.descriptionEn}</p>
+				<p class="mt-2 text-sm text-muted-foreground">{ship.descriptionEn}</p>
 			{/if}
 
 			<div class="mt-4 flex flex-wrap items-start gap-6">
@@ -375,7 +379,7 @@
 										<td>
 											{engine.nameEn}
 											{#if engine.name !== engine.nameEn}
-												<span class="text-muted-foreground text-xs">
+												<span class="text-xs text-muted-foreground">
 													({engine.name})
 												</span>
 											{/if}
@@ -498,7 +502,7 @@
 											<td>
 												{gun.nameEn}
 												{#if gun.name !== gun.nameEn}
-													<span class="text-muted-foreground text-xs">
+													<span class="text-xs text-muted-foreground">
 														({gun.name})
 													</span>
 												{/if}
@@ -506,7 +510,9 @@
 											<td class="font-mono text-xs">{gun.size}</td>
 											<td class="whitespace-nowrap">{formatFacing(gun.facingYaw)}</td>
 											<td class="whitespace-nowrap">{formatArcRange(gun.yawMin, gun.yawMax)}</td>
-											<td class="whitespace-nowrap">{formatArcRange(gun.pitchMin, gun.pitchMax)}</td>
+											<td class="whitespace-nowrap">
+												{formatArcRange(gun.pitchMin, gun.pitchMax)}
+											</td>
 											<td class="text-right">{gun.maxHealth.toLocaleString()}</td>
 											<td>
 												{gun.directAmount > 0
@@ -540,7 +546,7 @@
 				<div class="mt-4">
 					{#if ship.isPlayerShip}
 						<details>
-							<summary class="text-muted-foreground cursor-pointer text-sm font-medium">
+							<summary class="cursor-pointer text-sm font-medium text-muted-foreground">
 								Component Parts ({ship.parts.length})
 							</summary>
 							<div class="mt-2">

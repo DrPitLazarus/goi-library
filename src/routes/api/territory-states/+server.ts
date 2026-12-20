@@ -1,6 +1,5 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import { db, query } from '$lib/server/db';
+import { db, query } from '#lib/server/db/index.ts';
 import {
 	INGEST_LOCK_IDS,
 	isRecord,
@@ -8,8 +7,8 @@ import {
 	parseJsonBody,
 	parseOptionalInt,
 	parseValidDate,
-} from '$lib/server/api-security';
-import { territoryState } from '$lib/server/db/schema';
+} from '#lib/server/api-security.ts';
+import { territoryState } from '#lib/server/db/schema.ts';
 import { asc, between, desc, eq, gte, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 
@@ -35,12 +34,12 @@ export const GET: RequestHandler = async ({ url }) => {
 		const lastSubmissionId = (await query.getTerritoryStateLastSubmissionId()).results[0]
 			.submissionId;
 		const lastStates = await query.getTerritoryStates(lastSubmissionId);
-		return json(lastStates);
+		return Response.json(lastStates);
 	}
 
 	const getParam = url.searchParams.get('get');
 	if (getParam === 'wars') {
-		return json({
+		return Response.json({
 			success: true,
 			wars: Object.entries(WARS).map(([id, w]) => ({
 				id,
@@ -61,20 +60,20 @@ export const GET: RequestHandler = async ({ url }) => {
 		if (warId !== null) {
 			const war = WARS[warId];
 			if (!war) {
-				return json({ success: false, message: 'Unknown war ID.' }, { status: 404 });
+				return Response.json({ success: false, message: 'Unknown war ID.' }, { status: 404 });
 			}
 			start = war.start;
 			end = war.end;
 		} else {
 			const parsedFrom = parseValidDate(fromParam);
 			if (!parsedFrom) {
-				return json({ success: false, message: 'Invalid "from" date.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid "from" date.' }, { status: 400 });
 			}
 			start = parsedFrom;
 			if (toParam !== null && toParam !== '') {
 				const parsedTo = parseValidDate(toParam);
 				if (!parsedTo) {
-					return json({ success: false, message: 'Invalid "to" date.' }, { status: 400 });
+					return Response.json({ success: false, message: 'Invalid "to" date.' }, { status: 400 });
 				}
 				end = parsedTo;
 			}
@@ -94,7 +93,7 @@ export const GET: RequestHandler = async ({ url }) => {
 				.from(territoryState)
 				.where(rangeCondition)
 				.orderBy(asc(territoryState.submissionId));
-			return json({ success: true, results });
+			return Response.json({ success: true, results });
 		}
 
 		if (getParam === 'all') {
@@ -109,20 +108,20 @@ export const GET: RequestHandler = async ({ url }) => {
 				.from(territoryState)
 				.where(rangeCondition)
 				.orderBy(asc(territoryState.submissionId));
-			return json({ success: true, results });
+			return Response.json({ success: true, results });
 		}
 
-		return json({ success: false, message: 'Invalid "get" parameter.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid "get" parameter.' }, { status: 400 });
 	}
 
 	const sidParam = url.searchParams.get('sid');
 	if (sidParam !== null) {
 		if (!/^\d+$/.test(sidParam)) {
-			return json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
 		}
 		const submissionId = Number(sidParam);
 		if (!Number.isSafeInteger(submissionId)) {
-			return json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
 		}
 		const results = await db
 			.select({
@@ -134,10 +133,10 @@ export const GET: RequestHandler = async ({ url }) => {
 			})
 			.from(territoryState)
 			.where(eq(territoryState.submissionId, submissionId));
-		return json({ success: true, results });
+		return Response.json({ success: true, results });
 	}
 
-	return json(null);
+	return Response.json(null);
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -146,7 +145,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const rawJson = parsed.data;
 	if (!isRecord(rawJson) || typeof rawJson.dataString !== 'string') {
-		return json({ success: false, message: 'Invalid data.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid data.' }, { status: 400 });
 	}
 
 	const submitterId = parseOptionalInt(rawJson.submitterId);
@@ -154,7 +153,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	const regex = /(?<factionId>\d+)\((?<allianceId>\d+);(?<territoryIds>\[.*?\]);(?<idk>\[.*?\])/gm;
 	const matches = [...rawString.matchAll(regex)];
 	if (matches.length === 0) {
-		return json({ success: false, message: 'Invalid data.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid data.' }, { status: 400 });
 	}
 
 	const transformedJson: TerritoryStateRow[] = [];
@@ -163,19 +162,22 @@ export const POST: RequestHandler = async ({ request }) => {
 		for (const match of matches) {
 			const groups = match.groups;
 			if (!groups) {
-				return json({ success: false, message: 'Invalid data.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid data.' }, { status: 400 });
 			}
 			const factionId: unknown = JSON.parse(groups.factionId);
 			const allianceId: unknown = JSON.parse(groups.allianceId);
 			const territoryIds: unknown = JSON.parse(groups.territoryIds);
 
 			if (!isSafeInt(factionId) || !isSafeInt(allianceId) || !Array.isArray(territoryIds)) {
-				return json({ success: false, message: 'Invalid territory state format.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid territory state format.' },
+					{ status: 400 },
+				);
 			}
 
 			for (const territoryId of territoryIds) {
 				if (!isSafeInt(territoryId)) {
-					return json({ success: false, message: 'Invalid territory ID.' }, { status: 400 });
+					return Response.json({ success: false, message: 'Invalid territory ID.' }, { status: 400 });
 				}
 				transformedJson.push({
 					territoryId,
@@ -185,11 +187,11 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		}
 	} catch {
-		return json({ success: false, message: 'Malformed territory dataString.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Malformed territory dataString.' }, { status: 400 });
 	}
 
 	if (transformedJson.length === 0) {
-		return json({ success: false, message: 'No territory states found.' }, { status: 400 });
+		return Response.json({ success: false, message: 'No territory states found.' }, { status: 400 });
 	}
 
 	transformedJson.sort((a, b) => a.factionId - b.factionId || a.territoryId - b.territoryId);
@@ -228,5 +230,5 @@ export const POST: RequestHandler = async ({ request }) => {
 		return { success: true };
 	});
 
-	return json(result);
+	return Response.json(result);
 };

@@ -4,7 +4,7 @@ import {
 	getFloatConstantsForVersion,
 	resolveServerConfigVersion,
 	setServerConfigCacheHeaders,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url, setHeaders }) => {
 	const title = 'Float Constants';
@@ -32,9 +32,7 @@ export const load = (async ({ url, setHeaders }) => {
 
 	for (const change of changes) {
 		const previousValue =
-			change.oldData && change.oldData.Value !== undefined
-				? Number(change.oldData.Value)
-				: null;
+			change.oldData && change.oldData.Value !== undefined ? Number(change.oldData.Value) : null;
 
 		if (change.changeType === 'removed') {
 			removedFloatConstants.push({ key: change.entityKey, previousValue });

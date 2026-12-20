@@ -1,6 +1,5 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
+import { db } from '#lib/server/db/index.ts';
 import {
 	INGEST_LOCK_IDS,
 	isNonEmptyString,
@@ -8,13 +7,13 @@ import {
 	isSafeInt,
 	parseJsonBody,
 	parseOptionalInt,
-} from '$lib/server/api-security';
-import { factionLeader } from '$lib/server/db/schema';
+} from '#lib/server/api-security.ts';
+import { factionLeader } from '#lib/server/db/schema.ts';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 
 export const GET: RequestHandler = async () => {
-	return json({ success: false, message: 'Method not allowed.' }, { status: 405 });
+	return Response.json({ success: false, message: 'Method not allowed.' }, { status: 405 });
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -23,7 +22,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const body = parsed.data;
 	if (!isRecord(body) || !Array.isArray(body.factions)) {
-		return json({ success: false, message: 'Error. Missing expected keys.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Error. Missing expected keys.' }, { status: 400 });
 	}
 
 	const submitterId = parseOptionalInt(body.submitterId);
@@ -36,8 +35,12 @@ export const POST: RequestHandler = async ({ request }) => {
 	}> = [];
 
 	for (const faction of body.factions) {
-		if (!isRecord(faction) || !isSafeInt(faction.FactionId) || !Array.isArray(faction.PastLeaders)) {
-			return json({ success: false, message: 'Invalid faction leader entry.' }, { status: 400 });
+		if (
+			!isRecord(faction) ||
+			!isSafeInt(faction.FactionId) ||
+			!Array.isArray(faction.PastLeaders)
+		) {
+			return Response.json({ success: false, message: 'Invalid faction leader entry.' }, { status: 400 });
 		}
 		for (const leader of faction.PastLeaders) {
 			if (
@@ -47,7 +50,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				!isNonEmptyString(leader.UserName) ||
 				!isSafeInt(leader.Efforts)
 			) {
-				return json({ success: false, message: 'Invalid leader entry.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid leader entry.' }, { status: 400 });
 			}
 			transformedRawJson.push({
 				factionId: faction.FactionId,
@@ -60,7 +63,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (transformedRawJson.length === 0) {
-		return json({ success: false, message: 'No faction leaders provided.' }, { status: 400 });
+		return Response.json({ success: false, message: 'No faction leaders provided.' }, { status: 400 });
 	}
 
 	const result = await db.transaction(async (tx) => {
@@ -99,5 +102,5 @@ export const POST: RequestHandler = async ({ request }) => {
 		return { success: true };
 	});
 
-	return json(result);
+	return Response.json(result);
 };

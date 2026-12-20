@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import assetBookCover from '$lib/assets/books/wilsons-notes-vol-2.webp';
-	import { guns, getToc, getRangeCategory } from '$lib/data/guns';
+	import assetBookCover from '#lib/assets/books/wilsons-notes-vol-2.webp';
+	import { guns, getToc, getRangeCategory } from '#lib/data/guns.js';
 	import slug from 'slug';
-	import TOC from '$lib/components/TOC.svelte';
+	import TOC from '#lib/components/TOC.svelte';
 
-	const assetsGuns = import.meta.glob('$lib/assets/items/guns-heavy/*.webp', { eager: true });
+	const assetsGuns = import.meta.glob('#lib/assets/items/guns-heavy/*.webp', { eager: true });
 
 	function getGunImage(filename: string) {
 		return (assetsGuns[`/src/lib/assets/items/${filename}.webp`] as { default: string }).default;

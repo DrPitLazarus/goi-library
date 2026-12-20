@@ -8,7 +8,7 @@
 		formatLevels,
 		parsePlayerName,
 		timeAgo,
-	} from '$lib/shared';
+	} from '#lib/shared.ts';
 
 	type PlayedTime = {
 		Pilot: number;
@@ -98,7 +98,7 @@
 </div>
 
 <style>
-	@reference "$lib/../app.css";
+	@reference "#lib/../app.css";
 
 	div p {
 		@apply m-0;

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import * as Select from '$lib/components/ui/select';
-	import FieldDiffTable from '$lib/components/FieldDiffTable.svelte';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
-	import { formatDate, timeAgo } from '$lib/shared';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import FieldDiffTable from '#lib/components/FieldDiffTable.svelte';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import { formatDate, timeAgo } from '#lib/shared.ts';
 
 	let { data } = $props();
 
@@ -68,7 +68,9 @@
 			params.set('v', String(nextV));
 		}
 
-		return params.size > 0 ? `/server-config/explorer?${params.toString()}` : '/server-config/explorer';
+		return params.size > 0
+			? `/server-config/explorer?${params.toString()}`
+			: '/server-config/explorer';
 	}
 
 	function handleTypeChange(newType: string) {
@@ -122,10 +124,7 @@
 		const list = q
 			? data.summaries.filter((item) => {
 					const secondCol = showValueColumn ? item.displayValue : item.displayName;
-					return (
-						item.entityKey.toLowerCase().includes(q) ||
-						secondCol.toLowerCase().includes(q)
-					);
+					return item.entityKey.toLowerCase().includes(q) || secondCol.toLowerCase().includes(q);
 				})
 			: [...data.summaries];
 
@@ -189,9 +188,7 @@
 
 	let complexFields = $derived.by(() => {
 		if (!activeData) return [];
-		return Object.entries(activeData).filter(
-			([, val]) => val !== null && typeof val === 'object',
-		);
+		return Object.entries(activeData).filter(([, val]) => val !== null && typeof val === 'object');
 	});
 </script>
 
@@ -207,11 +204,7 @@
 	{#if data.serverConfig.selectedVersion}
 		<div class="my-4 flex flex-wrap items-center gap-3">
 			<span class="text-sm font-medium">Entity Type:</span>
-			<Select.Root
-				type="single"
-				value={data.selectedType}
-				onValueChange={handleTypeChange}
-			>
+			<Select.Root type="single" value={data.selectedType} onValueChange={handleTypeChange}>
 				<Select.Trigger class="min-w-64">
 					{data.selectedType ? formatTypeLabel(data.selectedType) : 'Select entity type'}
 				</Select.Trigger>
@@ -225,11 +218,11 @@
 					</Select.Group>
 				</Select.Content>
 			</Select.Root>
-	
+
 			<Button variant="outline" size="sm" href="/server-config">Version History</Button>
 			<Button variant="outline" size="sm" href="/server-config/compare">Compare Versions</Button>
 		</div>
-	
+
 		{#if !data.selectedKey}
 			<div class="my-4 flex flex-wrap items-center gap-3">
 				<Input
@@ -238,7 +231,7 @@
 					placeholder={showValueColumn ? 'Filter by key or value...' : 'Filter by key or name...'}
 					class="max-w-sm"
 				/>
-				<span class="text-muted-foreground text-sm">
+				<span class="text-sm text-muted-foreground">
 					Showing {visibleSummaries.length.toLocaleString()} of {filteredSummaries.length.toLocaleString()}
 					{#if filteredSummaries.length !== data.summaries.length}
 						({data.summaries.length.toLocaleString()} total)
@@ -247,9 +240,9 @@
 					{/if}
 				</span>
 			</div>
-	
+
 			{#if filteredSummaries.length === 0}
-				<p class="text-muted-foreground text-sm">No matching entities found.</p>
+				<p class="text-sm text-muted-foreground">No matching entities found.</p>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
@@ -270,7 +263,10 @@
 										class="cursor-pointer font-semibold hover:underline"
 										onclick={() => toggleBrowseSort('name')}
 									>
-										{showValueColumn ? 'Value' : 'Name'}{sortIndicator(browseSortKey === 'name', browseSortDir)}
+										{showValueColumn ? 'Value' : 'Name'}{sortIndicator(
+											browseSortKey === 'name',
+											browseSortDir,
+										)}
 									</button>
 								</th>
 								<th>
@@ -293,15 +289,14 @@
 									<td class={showValueColumn ? 'font-mono' : ''}>
 										{(showValueColumn ? item.displayValue : item.displayName) || '—'}
 									</td>
-									<td class="text-muted-foreground whitespace-nowrap" title={changedDate ? formatDate(changedDate) : undefined}>
+									<td
+										class="whitespace-nowrap text-muted-foreground"
+										title={changedDate ? formatDate(changedDate) : undefined}
+									>
 										v{item.validFromVersion}{#if changedDate}&nbsp;({timeAgo(changedDate)}){/if}
 									</td>
 									<td>
-										<Button
-											variant="outline"
-											size="sm"
-											href={buildUrl({ key: item.entityKey })}
-										>
+										<Button variant="outline" size="sm" href={buildUrl({ key: item.entityKey })}>
 											Inspect
 										</Button>
 									</td>
@@ -332,10 +327,14 @@
 					Back to {data.selectedType} list
 				</Button>
 				<h2 class="my-0 font-mono text-xl font-semibold">
-					{data.selectedType}.{data.selectedKey}{#if latestDisplayName}&nbsp;<span class="font-sans">({latestDisplayName})</span>
-				{/if}
+					{data.selectedType}.{data.selectedKey}{#if latestDisplayName}&nbsp;<span
+							class="font-sans"
+						>
+							({latestDisplayName})
+						</span>
+					{/if}
 				</h2>
-	
+
 				{#if data.entityDetail?.activeRevision}
 					<Badge>Active in v{data.serverConfig.selectedVersion.id}</Badge>
 				{:else}
@@ -344,7 +343,7 @@
 					</Badge>
 				{/if}
 			</div>
-	
+
 			{#if activeData}
 				<div class="my-4 flex flex-wrap items-center gap-2">
 					<Button
@@ -365,7 +364,7 @@
 						{copied ? 'Copied!' : 'Copy JSON'}
 					</Button>
 				</div>
-	
+
 				{#if viewMode === 'fields'}
 					<Card.Root class="p-4">
 						{#if scalarFields.length > 0}
@@ -406,18 +405,18 @@
 								</table>
 							</div>
 						{/if}
-	
+
 						{#if complexFields.length > 0}
 							<div class="mt-4 space-y-2">
 								{#each complexFields as [fieldKey, fieldValue]}
 									<details class="rounded border p-2">
 										<summary class="cursor-pointer font-mono text-sm font-medium">
 											{fieldKey}
-											<span class="text-muted-foreground ml-1 text-xs font-normal">
+											<span class="ml-1 text-xs font-normal text-muted-foreground">
 												({getComplexSummary(fieldValue)})
 											</span>
 										</summary>
-										<pre class="bg-muted mt-2 overflow-x-auto rounded p-2 text-xs">{JSON.stringify(
+										<pre class="mt-2 overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(
 												fieldValue,
 												null,
 												2,
@@ -429,7 +428,7 @@
 					</Card.Root>
 				{:else}
 					<Card.Root class="p-4">
-						<pre class="bg-muted overflow-x-auto rounded p-3 text-xs">{JSON.stringify(
+						<pre class="overflow-x-auto rounded bg-muted p-3 text-xs">{JSON.stringify(
 								activeData,
 								null,
 								2,
@@ -438,20 +437,20 @@
 				{/if}
 			{:else}
 				<Card.Root class="p-4">
-					<p class="text-muted-foreground text-sm">
-						This entity does not exist in v{data.serverConfig.selectedVersion.id} (it may have
-						been added in a later version or removed in an earlier version). Check the
-						revision history below to inspect it at an active version.
+					<p class="text-sm text-muted-foreground">
+						This entity does not exist in v{data.serverConfig.selectedVersion.id} (it may have been added
+						in a later version or removed in an earlier version). Check the revision history below to
+						inspect it at an active version.
 					</p>
 				</Card.Root>
 			{/if}
-	
+
 			<h3 class="mt-8 mb-3">
 				Revision History ({data.entityDetail?.revisions.length ?? 0})
 			</h3>
-	
+
 			{#if !data.entityDetail || data.entityDetail.revisions.length === 0}
-				<p class="text-muted-foreground text-sm">No revisions found for this entity.</p>
+				<p class="text-sm text-muted-foreground">No revisions found for this entity.</p>
 			{:else}
 				<div class="space-y-3">
 					{#each data.entityDetail.revisions as rev (rev.id)}
@@ -468,7 +467,7 @@
 									<Badge variant="outline">Selected</Badge>
 								{/if}
 								{#if revDate}
-									<span class="text-muted-foreground text-xs" title={formatDate(revDate)}>
+									<span class="text-xs text-muted-foreground" title={formatDate(revDate)}>
 										{formatDate(revDate, true)}
 									</span>
 								{/if}
@@ -481,7 +480,7 @@
 									View at v{rev.validFromVersion}
 								</Button>
 							</div>
-	
+
 							{#if rev.fieldDiffsFromPrevious.length > 0}
 								<FieldDiffTable
 									diffs={rev.fieldDiffsFromPrevious}
@@ -489,7 +488,7 @@
 									newLabel={`New (v${rev.validFromVersion})`}
 								/>
 							{:else}
-								<p class="text-muted-foreground mt-2 text-xs">Initial recorded state.</p>
+								<p class="mt-2 text-xs text-muted-foreground">Initial recorded state.</p>
 							{/if}
 						</Card.Root>
 					{/each}

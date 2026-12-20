@@ -1,5 +1,4 @@
-import { json } from '@sveltejs/kit';
-import { db, getClanList } from '$lib/server/db';
+import { db, getClanList } from '#lib/server/db/index.ts';
 import {
 	isNonEmptyString,
 	isRecord,
@@ -7,15 +6,15 @@ import {
 	parseJsonBody,
 	parseOptionalInt,
 	parsePositiveIntParam,
-} from '$lib/server/api-security';
-import { clan } from '$lib/server/db/schema';
+} from '#lib/server/api-security.ts';
+import { clan } from '#lib/server/db/schema.ts';
 import { sql } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const page = parsePositiveIntParam(url.searchParams.get('page'), 1) ?? 1;
 	const results = await getClanList(page);
-	return json(results);
+	return Response.json(results);
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -32,7 +31,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		!isSafeInt(newJson.Commendations) ||
 		!isSafeInt(newJson.MemberCount)
 	) {
-		return json({ success: false, message: 'Invalid clan payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid clan payload.' }, { status: 400 });
 	}
 
 	const mappedJson = {
@@ -60,5 +59,5 @@ export const POST: RequestHandler = async ({ request }) => {
 			},
 		});
 
-	return json({ success: true });
+	return Response.json({ success: true });
 };

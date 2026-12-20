@@ -1,6 +1,5 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import { db, query } from '$lib/server/db';
+import { db, query } from '#lib/server/db/index.ts';
 import {
 	INGEST_LOCK_IDS,
 	isNonEmptyString,
@@ -9,14 +8,14 @@ import {
 	parseJsonBody,
 	parseOptionalInt,
 	parseValidDate,
-} from '$lib/server/api-security';
-import { schema } from '$lib/server/db/schema';
+} from '#lib/server/api-security.ts';
+import { schema } from '#lib/server/db/schema.ts';
 import { desc, inArray, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 
 export const GET: RequestHandler = async () => {
 	const result = await query.getWorldEvents();
-	return json(result);
+	return Response.json(result);
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -25,7 +24,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const rawJson = parsed.data;
 	if (!isRecord(rawJson) || !isRecord(rawJson.data)) {
-		return json({ success: false, message: 'Invalid world map payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid world map payload.' }, { status: 400 });
 	}
 
 	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
@@ -42,16 +41,16 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	if (data.factions !== undefined && data.factions !== null) {
 		if (!Array.isArray(data.factions)) {
-			return json({ success: false, message: 'Invalid factions array.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid factions array.' }, { status: 400 });
 		}
 		for (const faction of data.factions) {
 			if (!isRecord(faction) || !isSafeInt(faction.FactionId)) {
-				return json({ success: false, message: 'Invalid faction entry.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid faction entry.' }, { status: 400 });
 			}
 			const factionId = faction.FactionId;
 			const recentContests = faction.RecentContests ?? [];
 			if (!Array.isArray(recentContests)) {
-				return json({ success: false, message: 'Invalid RecentContests array.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid RecentContests array.' }, { status: 400 });
 			}
 			for (const contest of recentContests) {
 				if (
@@ -60,11 +59,11 @@ export const POST: RequestHandler = async ({ request }) => {
 					!isSafeInt(contest.LocationId) ||
 					!isNonEmptyString(contest.Type)
 				) {
-					return json({ success: false, message: 'Invalid contest entry.' }, { status: 400 });
+					return Response.json({ success: false, message: 'Invalid contest entry.' }, { status: 400 });
 				}
 				const contestTime = parseValidDate(contest.Time);
 				if (!contestTime) {
-					return json({ success: false, message: 'Invalid contest timestamp.' }, { status: 400 });
+					return Response.json({ success: false, message: 'Invalid contest timestamp.' }, { status: 400 });
 				}
 				rawContests.push({
 					factionId,
@@ -106,16 +105,16 @@ export const POST: RequestHandler = async ({ request }) => {
 	const parsedEvents: ParsedWorldEvent[] = [];
 	if (data.events !== undefined && data.events !== null) {
 		if (!Array.isArray(data.events)) {
-			return json({ success: false, message: 'Invalid events array.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid events array.' }, { status: 400 });
 		}
 		for (const event of data.events) {
 			if (!isRecord(event) || !isSafeInt(event.Id)) {
-				return json({ success: false, message: 'Invalid event entry.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid event entry.' }, { status: 400 });
 			}
 			const startTime = parseValidDate(event.StartTime);
 			const endTime = parseValidDate(event.EndTime);
 			if (!startTime || !endTime) {
-				return json(
+				return Response.json(
 					{ success: false, message: `Invalid StartTime or EndTime for event ${event.Id}.` },
 					{ status: 400 },
 				);
@@ -124,7 +123,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			if (event.CompleteTime !== undefined && event.CompleteTime !== null) {
 				completeTime = parseValidDate(event.CompleteTime);
 				if (!completeTime) {
-					return json(
+					return Response.json(
 						{ success: false, message: `Invalid CompleteTime for event ${event.Id}.` },
 						{ status: 400 },
 					);
@@ -249,5 +248,5 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 	});
 
-	return json({ success: true });
+	return Response.json({ success: true });
 };

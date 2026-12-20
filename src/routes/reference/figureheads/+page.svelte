@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
 	let figureheads = $derived(data.figureheads);
 
-	const assets = import.meta.glob('$lib/assets/items/figureheads/*.webp', { eager: true });
+	const assets = import.meta.glob('#lib/assets/items/figureheads/*.webp', { eager: true });
 
 	function getImage(filename: string) {
 		return (assets[`/src/lib/assets/items/figureheads/item${filename}.webp`] as { default: string })

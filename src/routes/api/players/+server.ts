@@ -1,5 +1,4 @@
-import { json } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
+import { db } from '#lib/server/db/index.ts';
 import {
 	isFiniteNumber,
 	isNonEmptyString,
@@ -8,13 +7,13 @@ import {
 	parseJsonBody,
 	parseOptionalInt,
 	parseValidDate,
-} from '$lib/server/api-security';
-import { player } from '$lib/server/db/schema';
+} from '#lib/server/api-security.ts';
+import { player } from '#lib/server/db/schema.ts';
 import { sql } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async () => {
-	return json({ success: false, message: 'Method not allowed.' }, { status: 405 });
+	return Response.json({ success: false, message: 'Method not allowed.' }, { status: 405 });
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -23,7 +22,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const newJson = parsed.data;
 	if (!isRecord(newJson)) {
-		return json({ success: false, message: 'Invalid player payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid player payload.' }, { status: 400 });
 	}
 
 	if (
@@ -45,13 +44,13 @@ export const POST: RequestHandler = async ({ request }) => {
 		newJson.Achievements === undefined ||
 		newJson.Appearance === undefined
 	) {
-		return json({ success: false, message: 'Missing or invalid player fields.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Missing or invalid player fields.' }, { status: 400 });
 	}
 
 	const lastOnline = parseValidDate(newJson.LastOnline);
 	const joinDate = parseValidDate(newJson.JoinDate);
 	if (!lastOnline || !joinDate) {
-		return json({ success: false, message: 'Invalid LastOnline or JoinDate.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid LastOnline or JoinDate.' }, { status: 400 });
 	}
 
 	const mappedJson = {
@@ -89,5 +88,5 @@ export const POST: RequestHandler = async ({ request }) => {
 			},
 		});
 
-	return json({ success: true });
+	return Response.json({ success: true });
 };

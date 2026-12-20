@@ -1,7 +1,7 @@
 import {
 	getFactionEffortFromFactionLeaders,
 	getFactionEffortFromFactionLeadersWeekly,
-} from '$lib/server/db';
+} from '#lib/server/db/index.ts';
 import type { PageServerLoad } from './$types';
 
 export const load = (async () => {
@@ -16,6 +16,6 @@ export const load = (async () => {
 			{ name: 'Faction Effort', href: '/faction-leaders/faction-effort' },
 		],
 		factionEfforts,
-        weeklyEffort,
+		weeklyEffort,
 	};
 }) satisfies PageServerLoad;

@@ -1,6 +1,5 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import { db, query } from '$lib/server/db';
+import { db, query } from '#lib/server/db/index.ts';
 import {
 	INGEST_LOCK_IDS,
 	isFiniteNumber,
@@ -9,12 +8,12 @@ import {
 	isSafeInt,
 	parseJsonBody,
 	parseOptionalInt,
-} from '$lib/server/api-security';
+} from '#lib/server/api-security.ts';
 import {
 	territoryConflict,
 	territoryConflictModifier,
 	territoryConflictModifierPair,
-} from '$lib/server/db/schema';
+} from '#lib/server/db/schema.ts';
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import isEqual from 'lodash/isEqual';
 import uniqWith from 'lodash/uniqWith';
@@ -40,7 +39,7 @@ export const GET: RequestHandler = async () => {
 	const lastSubmissionId = (await query.getTerritoryConflictLastSubmissionId()).results[0]
 		.submissionId;
 	const lastConflicts = await query.getTerritoryConflicts(lastSubmissionId);
-	return json(lastConflicts);
+	return Response.json(lastConflicts);
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -49,7 +48,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const rawJson = parsed.data;
 	if (!isRecord(rawJson) || !Array.isArray(rawJson.data)) {
-		return json({ success: false, message: 'Invalid conflict payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid conflict payload.' }, { status: 400 });
 	}
 
 	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
@@ -65,7 +64,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			!isRecord(conflict.Attacker) ||
 			!isRecord(conflict.Defender)
 		) {
-			return json({ success: false, message: 'Invalid conflict entry.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid conflict entry.' }, { status: 400 });
 		}
 
 		const territoryId = conflict.LocationId;
@@ -78,7 +77,7 @@ export const POST: RequestHandler = async ({ request }) => {
 				!isSafeInt(side.Wall) ||
 				!isSafeInt(side.LeaderVoteLevel)
 			) {
-				return json({ success: false, message: 'Invalid conflict side entry.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid conflict side entry.' }, { status: 400 });
 			}
 
 			transformedConflicts.push({
@@ -92,16 +91,17 @@ export const POST: RequestHandler = async ({ request }) => {
 				leadersDeployedCount: side.LeaderVoteLevel,
 			});
 
-			const rawModifiers = side.Modifiers === undefined || side.Modifiers === null ? [] : side.Modifiers;
+			const rawModifiers =
+				side.Modifiers === undefined || side.Modifiers === null ? [] : side.Modifiers;
 			if (!Array.isArray(rawModifiers)) {
-				return json({ success: false, message: 'Invalid conflict modifiers.' }, { status: 400 });
+				return Response.json({ success: false, message: 'Invalid conflict modifiers.' }, { status: 400 });
 			}
 
 			if (rawModifiers.length > 0) {
 				const parsedModifiers: ConflictModifierInput[] = [];
 				for (const mod of rawModifiers) {
 					if (!isRecord(mod) || !isNonEmptyString(mod.Modifier) || !isFiniteNumber(mod.Amount)) {
-						return json({ success: false, message: 'Invalid modifier entry.' }, { status: 400 });
+						return Response.json({ success: false, message: 'Invalid modifier entry.' }, { status: 400 });
 					}
 					const additionalInfo =
 						mod.AdditionalInfo === null || mod.AdditionalInfo === undefined
@@ -125,7 +125,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (transformedConflicts.length === 0) {
-		return json({ success: false, message: 'No conflicts.' }, { status: 400 });
+		return Response.json({ success: false, message: 'No conflicts.' }, { status: 400 });
 	}
 
 	const uniqueInputModifiers = uniqWith(allModifiers, isEqual);
@@ -142,12 +142,16 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 			const modifiersNotInTable = uniqueInputModifiers
 				.filter(
-					(m) => !existingKeys.has(`${m.modifier}\0${m.amount.toFixed(2)}\0${m.additionalInfo ?? ''}`),
+					(m) =>
+						!existingKeys.has(`${m.modifier}\0${m.amount.toFixed(2)}\0${m.additionalInfo ?? ''}`),
 				)
 				.map((m) => ({ ...m, submitterId }));
 
 			if (modifiersNotInTable.length > 0) {
-				await tx.insert(territoryConflictModifier).values(modifiersNotInTable).onConflictDoNothing();
+				await tx
+					.insert(territoryConflictModifier)
+					.values(modifiersNotInTable)
+					.onConflictDoNothing();
 				dbConflictModifiers = await tx.select().from(territoryConflictModifier);
 			}
 		}
@@ -217,15 +221,12 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 
 			if (pairsToInsert.length > 0) {
-				await tx
-					.insert(territoryConflictModifierPair)
-					.values(pairsToInsert)
-					.onConflictDoNothing();
+				await tx.insert(territoryConflictModifierPair).values(pairsToInsert).onConflictDoNothing();
 			}
 		}
 
 		return { success: true };
 	});
 
-	return json(result);
+	return Response.json(result);
 };

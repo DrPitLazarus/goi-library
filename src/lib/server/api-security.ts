@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import { dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
-import { json } from '@sveltejs/kit';
+import { dev } from '$app/env';
+import { DATAKIT_API_KEY } from '$app/env/private';
 
 export const INGEST_LOCK_IDS = {
 	FACTION_LEADERS: 739182466,
@@ -18,7 +17,7 @@ const writeTimestampsByIp = new Map<string, number[]>();
  * Logs a one-time warning in production if DATAKIT_API_KEY is not configured yet.
  */
 export function requireIngestAuth(request: Request): Response | null {
-	const expectedKey = env.DATAKIT_API_KEY?.trim() ?? '';
+	const expectedKey = DATAKIT_API_KEY?.trim() ?? '';
 	if (!expectedKey) {
 		if (!dev && !warnedMissingApiKey) {
 			warnedMissingApiKey = true;
@@ -38,13 +37,13 @@ export function requireIngestAuth(request: Request): Response | null {
 	const providedKey = bearerToken || headerKey;
 
 	if (!providedKey) {
-		return json({ success: false, message: 'Unauthorized.' }, { status: 401 });
+		return Response.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
 	}
 
 	const expectedBuf = Buffer.from(expectedKey, 'utf8');
 	const providedBuf = Buffer.from(providedKey, 'utf8');
 	if (expectedBuf.length !== providedBuf.length || !timingSafeEqual(expectedBuf, providedBuf)) {
-		return json({ success: false, message: 'Unauthorized.' }, { status: 401 });
+		return Response.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
 	}
 
 	return null;
@@ -53,11 +52,7 @@ export function requireIngestAuth(request: Request): Response | null {
 /**
  * Simple in-memory sliding-window rate limiter for mutating API requests.
  */
-export function checkWriteRateLimit(
-	ip: string,
-	limit = 60,
-	windowMs = 60_000,
-): Response | null {
+export function checkWriteRateLimit(ip: string, limit = 60, windowMs = 60_000): Response | null {
 	if (dev) return null;
 
 	const now = Date.now();
@@ -79,7 +74,7 @@ export function checkWriteRateLimit(
 
 	if (recent.length >= limit) {
 		writeTimestampsByIp.set(ip, recent);
-		return json(
+		return Response.json(
 			{ success: false, message: 'Too many requests.' },
 			{
 				status: 429,
@@ -151,7 +146,7 @@ export async function parseJsonBody(
 	} catch {
 		return {
 			ok: false,
-			response: json({ success: false, message: 'Invalid JSON body.' }, { status: 400 }),
+			response: Response.json({ success: false, message: 'Invalid JSON body.' }, { status: 400 }),
 		};
 	}
 }

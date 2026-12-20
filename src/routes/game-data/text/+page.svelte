@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 	let { data } = $props();
 
 	let searchQuery = $state('');
@@ -62,7 +62,7 @@
 />
 
 {#if data.serverConfig.selectedVersion}
-	<p class="text-muted-foreground mb-3 text-sm">
+	<p class="mb-3 text-sm text-muted-foreground">
 		{data.text.length.toLocaleString()} items
 		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
 			— {changeSummaryParts.join(', ')} in this version
@@ -87,7 +87,7 @@
 				Only changed ({(addedCount + modifiedCount).toLocaleString()})
 			</Button>
 		{/if}
-		<span class="text-muted-foreground text-sm">
+		<span class="text-sm text-muted-foreground">
 			Showing {visibleText.length.toLocaleString()} of {filteredText.length.toLocaleString()}
 			{#if filteredText.length !== data.text.length}
 				({data.text.length.toLocaleString()} total)
@@ -96,7 +96,7 @@
 	</div>
 
 	{#if filteredText.length === 0}
-		<p class="text-muted-foreground text-sm">No matching text strings found.</p>
+		<p class="text-sm text-muted-foreground">No matching text strings found.</p>
 	{:else}
 		<table>
 			<thead>
@@ -119,7 +119,7 @@
 							{:else if text.changeType === 'modified'}
 								<Badge variant="secondary">Modified</Badge>
 								{#if text.previousEn !== null}
-									<span class="text-muted-foreground ml-1 text-xs">
+									<span class="ml-1 text-xs text-muted-foreground">
 										(was {text.previousEn})
 									</span>
 								{/if}

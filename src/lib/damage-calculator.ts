@@ -300,13 +300,7 @@ export function calculateGunDamage(
 		clipFireTime,
 		cycleTime,
 	);
-	const aoe = computeDamageMetrics(
-		burstDamage,
-		gun.burstType,
-		clipSize,
-		clipFireTime,
-		cycleTime,
-	);
+	const aoe = computeDamageMetrics(burstDamage, gun.burstType, clipSize, clipFireTime, cycleTime);
 	const total = sumDamageMetrics(primary, aoe);
 
 	return {

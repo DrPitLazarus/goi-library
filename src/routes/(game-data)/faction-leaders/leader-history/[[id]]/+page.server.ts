@@ -1,7 +1,10 @@
 import type { PageServerLoad } from './$types';
-import { getFactionLeaderHistoryForPlayer, getPlayersFromFactionLeaders } from '$lib/server/db';
+import {
+	getFactionLeaderHistoryForPlayer,
+	getPlayersFromFactionLeaders,
+} from '#lib/server/db/index.ts';
 import { error, redirect } from '@sveltejs/kit';
-import { hidePcFromPlayerName } from '$lib/shared';
+import { hidePcFromPlayerName } from '#lib/shared.ts';
 type GetPlayersFromFactionLeaders = Awaited<ReturnType<typeof getPlayersFromFactionLeaders>>;
 
 export const load = (async ({ params, url }) => {

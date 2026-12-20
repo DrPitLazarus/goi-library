@@ -1,13 +1,19 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { factionNames, formatDuration, formatLevels, parsePlayerName, timeAgo } from '$lib/shared';
+	import {
+		factionNames,
+		formatDuration,
+		formatLevels,
+		parsePlayerName,
+		timeAgo,
+	} from '#lib/shared.ts';
 
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Button } from '$lib/components/ui/button';
-	import * as Select from '$lib/components/ui/select';
-	import * as Pagination from '$lib/components/ui/pagination/';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import * as Pagination from '#lib/components/ui/pagination//index.ts';
 
 	let { data } = $props();
 
@@ -31,7 +37,7 @@
 	let selectedSort = $state(getSelectedSortFromUrl()); // Also change sort in page.server.ts!
 
 	function handlePageChange(pageNumber: number) {
-		const newSearchParams = new URLSearchParams(page.url.searchParams);
+		const newSearchParams = new URLSearchParams(page.url.search);
 		newSearchParams.set('page', pageNumber.toString());
 		goto(`?${newSearchParams.toString()}`);
 	}

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import SafeFormattedText from '$lib/components/SafeFormattedText.svelte';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import SafeFormattedText from '#lib/components/SafeFormattedText.svelte';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
 	let decals = $derived(data.decals);
 	let workshopCount = $derived(decals.filter((decal) => decal.workshop).length);
 
-	const assets = import.meta.glob('$lib/assets/items/decals/*.webp', { eager: true });
+	const assets = import.meta.glob('#lib/assets/items/decals/*.webp', { eager: true });
 
 	function getImage(filename: string) {
 		return (assets[`/src/lib/assets/items/decals/item${filename}.webp`] as { default: string })
@@ -24,8 +24,9 @@
 	<a
 		target="_blank"
 		href="https://steamcommunity.com/workshop/browse/?appid=209080&browsesort=accepted&requiredtags%5B%5D=Decals"
-		>Steam Workshop</a
-	>.
+	>
+		Steam Workshop
+	</a>.
 	<br /><i>Some newer decals may not have images.</i>
 </p>
 

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { diamondSymbol, factionNames, formatDate, timeAgo } from '$lib/shared';
+	import { diamondSymbol, factionNames, formatDate, timeAgo } from '#lib/shared.ts';
 	import slug from 'slug';
-	import { cn } from '$lib/utils.js';
+	import { cn } from '#lib/utils.js';
 	import { goto } from '$app/navigation';
 
-	import * as Card from '$lib/components/ui/card';
-	import * as Select from '$lib/components/ui/select';
-	import { Label } from '$lib/components/ui/label';
-	import { Progress } from '$lib/components/ui/progress';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import { Label } from '#lib/components/ui/label/index.ts';
+	import { Progress } from '#lib/components/ui/progress/index.ts';
 
 	let { data } = $props();
 	let title = $derived(page.data.title);
@@ -46,7 +46,7 @@
 	let selectedPerspectiveFactionId = $derived(factionNames.indexOf(selectedPerspectiveLabel));
 
 	function onPerspectiveValueChange(value: string) {
-		const newSearchParams = new URLSearchParams(page.url.searchParams);
+		const newSearchParams = new URLSearchParams(page.url.search);
 		newSearchParams.set('faction', value);
 		goto(`?${newSearchParams.toString()}`);
 	}
@@ -220,9 +220,9 @@
 									: ''}
 							<p>
 								{attackerDefenderText}:
-								<span class={factionIdAndStyleClass[conflict.factionId]}
-									>{factionNames[conflict.factionId]}</span
-								>
+								<span class={factionIdAndStyleClass[conflict.factionId]}>
+									{factionNames[conflict.factionId]}
+								</span>
 								{printLeaderDiamonds(conflict.leadersDeployedCount)}
 							</p>
 							<Progress
@@ -268,19 +268,33 @@
 {#snippet conflictLogMessage(log: (typeof data.conflictLogs.results)[0])}
 	{@const territoryName = getTerritoryNameById(log.territoryId)}
 	{#if log.type === 'StartAttack' || log.type === 'StartExtraAttack'}
-		{@render factionBadge(log.factionId)} has begun attacking {@render factionBadge(log.targetFactionId)} at {territoryName}.
+		{@render factionBadge(log.factionId)} has begun attacking {@render factionBadge(
+			log.targetFactionId,
+		)} at {territoryName}.
 	{:else if log.type === 'StartDefend'}
-		{@render factionBadge(log.factionId)} has begun defending against {@render factionBadge(log.targetFactionId)} at {territoryName}.
+		{@render factionBadge(log.factionId)} has begun defending against {@render factionBadge(
+			log.targetFactionId,
+		)} at {territoryName}.
 	{:else if log.type === 'GainedControl'}
-		{@render factionBadge(log.factionId)} has conquered {@render factionBadge(log.targetFactionId)} at {territoryName}.
+		{@render factionBadge(log.factionId)} has conquered {@render factionBadge(log.targetFactionId)} at
+		{territoryName}.
 	{:else if log.type === 'LostControl'}
-		{@render factionBadge(log.factionId)} has lost control of {territoryName} to {@render factionBadge(log.targetFactionId)}.
+		{@render factionBadge(log.factionId)} has lost control of {territoryName} to {@render factionBadge(
+			log.targetFactionId,
+		)}.
 	{:else if log.type === 'SuccessDefend'}
-		{@render factionBadge(log.factionId)} has successfully defended {territoryName} against {@render factionBadge(log.targetFactionId)}.
+		{@render factionBadge(log.factionId)} has successfully defended {territoryName} against {@render factionBadge(
+			log.targetFactionId,
+		)}.
 	{:else if log.type === 'FailAttack'}
-		{@render factionBadge(log.factionId)} has failed in its attack on {@render factionBadge(log.targetFactionId)} at {territoryName}.
+		{@render factionBadge(log.factionId)} has failed in its attack on {@render factionBadge(
+			log.targetFactionId,
+		)} at {territoryName}.
 	{:else if log.type === 'Confiscated'}
-		Contest between {@render factionBadge(log.factionId)} and {@render factionBadge(log.targetFactionId)} at {territoryName} was removed because attacker was no longer adjacent to it. Efforts from both sides were moved to new contest.
+		Contest between {@render factionBadge(log.factionId)} and {@render factionBadge(
+			log.targetFactionId,
+		)} at {territoryName} was removed because attacker was no longer adjacent to it. Efforts from both
+		sides were moved to new contest.
 	{/if}
 {/snippet}
 
@@ -301,7 +315,7 @@
 </Card.Root>
 
 <style>
-	@reference '$lib/../app.css';
+	@reference '#lib/../app.css';
 
 	.event-entry {
 		@apply mt-2;

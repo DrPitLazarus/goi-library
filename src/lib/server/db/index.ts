@@ -1,5 +1,5 @@
-import { building, dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
+import { building, dev } from '$app/env';
+import { DB_URL_DEV, DB_URL_PROD } from '$app/env/private';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { clan, factionLeader, player, schema } from './schema';
 import postgres from 'postgres';
@@ -7,7 +7,7 @@ import { asc, count, desc, eq, or, inArray, ilike, sum, sql } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { getLatestWorldLocations } from '../server-config';
 
-const dbUrl = dev ? env.DB_URL_DEV : env.DB_URL_PROD;
+const dbUrl = dev ? DB_URL_DEV : DB_URL_PROD;
 if (!building && !dbUrl) {
 	throw new Error(`${dev ? 'DB_URL_DEV' : 'DB_URL_PROD'} is not set`);
 }
@@ -47,11 +47,11 @@ export const getClanList = async (
 			memberCount: clan.memberCount,
 		})
 		.from(clan);
+
 	const listQuery = (searchFilter ? listQueryBase.where(searchFilter) : listQueryBase)
 		.orderBy(sortObject, asc(clan.id))
 		.limit(itemsPerPage)
 		.offset(itemsPerPage * (page - 1));
-
 	let tableRowCount: number;
 	let items: number;
 	let results: Awaited<typeof listQuery>;
@@ -94,11 +94,7 @@ export const getClan = async (id: number) => {
 	return { success: true, results };
 };
 
-export const getPlayerList = async (
-	rawPage: number,
-	search: string = '',
-	sort: string = 'id',
-) => {
+export const getPlayerList = async (rawPage: number, search: string = '', sort: string = 'id') => {
 	const itemsPerPage = 25;
 	const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
 
@@ -128,11 +124,11 @@ export const getPlayerList = async (
 		})
 		.from(player)
 		.leftJoin(clan, eq(player.clanId, clan.id));
+
 	const listQuery = (searchFilter ? listQueryBase.where(searchFilter) : listQueryBase)
 		.orderBy(sortObject, asc(player.id))
 		.limit(itemsPerPage)
 		.offset(itemsPerPage * (page - 1));
-
 	let tableRowCount: number;
 	let items: number;
 	let results: Awaited<typeof listQuery>;
@@ -390,7 +386,8 @@ export const getEntityWorldLocations = async () => {
 	const versionedLocations = await getLatestWorldLocations();
 	return {
 		success: true,
-		results: versionedLocations && versionedLocations.length > 0 ? [{ json: versionedLocations }] : [],
+		results:
+			versionedLocations && versionedLocations.length > 0 ? [{ json: versionedLocations }] : [],
 	};
 };
 

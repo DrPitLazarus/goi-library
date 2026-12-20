@@ -116,8 +116,7 @@
 			const hasArc = (yawMin !== 0 || yawMax !== 0) && sweep > 0;
 			const isFullCircle = hasArc && sweep >= 360;
 			const facingDir = dirVector(item.facingYaw);
-			const isLarge =
-				item.size === 'MEDIUM' || item.size === 'LARGE' || item.size === 'AI_LARGE';
+			const isLarge = item.size === 'MEDIUM' || item.size === 'LARGE' || item.size === 'AI_LARGE';
 
 			return {
 				item,
@@ -128,9 +127,10 @@
 				radius: isLarge ? 8.5 : 7,
 				hasArc,
 				isFullCircle,
-				arcPath: hasArc && !isFullCircle
-					? buildArcWedgePath(gx, gy, item.facingYaw, yawMin, yawMax, ARC_RADIUS)
-					: '',
+				arcPath:
+					hasArc && !isFullCircle
+						? buildArcWedgePath(gx, gy, item.facingYaw, yawMin, yawMax, ARC_RADIUS)
+						: '',
 				centerlineX: gx + facingDir.dx * ARC_RADIUS,
 				centerlineY: gy + facingDir.dy * ARC_RADIUS,
 				arrow: !hasArc ? buildArrowPoints(gx, gy, facingDir.dx, facingDir.dy, ARROW_LENGTH) : null,
@@ -143,7 +143,7 @@
 
 <svg
 	viewBox="0 0 {SIZE} {SIZE}"
-	class="bg-muted/20 h-52 w-52 shrink-0 rounded border"
+	class="h-52 w-52 shrink-0 rounded border bg-muted/20"
 	role="img"
 	aria-label="Top-down gun facing and firing arc diagram"
 >

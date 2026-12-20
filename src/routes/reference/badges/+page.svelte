@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
 	let badges = $derived(data.badges);
 
-	const assets = import.meta.glob('$lib/assets/items/badges/*.webp', { eager: true });
+	const assets = import.meta.glob('#lib/assets/items/badges/*.webp', { eager: true });
 
 	function getImage(filename: string) {
 		return (assets[`/src/lib/assets/items/badges/item${filename}.webp`] as { default: string })
@@ -19,9 +19,7 @@
 <p>
 	Badges sorted by ID. There are {badges.length} badges.
 	<br />
-	<i>
-		Missing images for "Japanese Tournament", "Second Anniversary", and all BFA.
-	</i>
+	<i> Missing images for "Japanese Tournament", "Second Anniversary", and all BFA. </i>
 </p>
 
 <ServerConfigVersionSelect

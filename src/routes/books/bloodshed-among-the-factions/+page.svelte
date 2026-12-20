@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import assetBookCover from '$lib/assets/books/bloodshed-among-the-nations.webp';
+	import assetBookCover from '#lib/assets/books/bloodshed-among-the-nations.webp';
 </script>
 
 <h1>{page.data.title}</h1>
@@ -103,8 +103,10 @@
 		claimed mines from the Merchants for new heavy manufacture, and secured land from the Baronites
 		to protect the farms from being overburdened and stripped bare of resources. Despite exploiting
 		weak Chaladonian convoys and retrieving unheard of amounts of essential goods, champions like <span
-			class="player baron">Skyraider</span
+			class="player baron"
 		>
+			Skyraider
+		</span>
 		of the Fjord Baronies,
 		<span class="player anglean">TzeroX</span> of the Angleans Republic, and
 		<span class="player merchant">El Yuron</span> of the Mercantile Guild could not stop the likes
@@ -140,12 +142,12 @@
 		the most if they suffered a defeat.
 	</p>
 	<p>
-		In the end, the <u>Primal Conservancy was successful</u> in protecting the bulk of the resources
-		that they needed to ensure the future of their factions, and perhaps the futures of any faction willing
+		In the end, the <u>Primal Conservancy was successful</u> in protecting the bulk of the resources that
+		they needed to ensure the future of their factions, and perhaps the futures of any faction willing
 		to share. The Utilitarian Assembly failed to acquire enough new resources to incentivize the formation
 		of new commerce agreements. The forces of the world have shifted and it will take some time for the
-		dust to settle and for balance to be found. Perhaps, then, new alliances will be forged to fight
-		for a different interpretation of the world.
+		dust to settle and for balance to be found. Perhaps, then, new alliances will be forged to fight for
+		a different interpretation of the world.
 	</p>
 </article>
 
@@ -178,9 +180,9 @@
 	<p>
 		As the war reached its crescendo the Merchants
 		<span class="player merchant">Desdemona Dreadless</span>
-		and <span class="player merchant">Lord Rho of Sealand</span> spent over 200,000 of their coin to
-		secure Virna. Their newly purchased mercenaries blunting the Northern Guard's advance and even holding
-		their target if only for a few hours.
+		and <span class="player merchant">Lord Rho of Sealand</span> spent over 200,000 of their coin to secure
+		Virna. Their newly purchased mercenaries blunting the Northern Guard's advance and even holding their
+		target if only for a few hours.
 	</p>
 	<p>
 		The champions of Chaladon <span class="player chaladon">Malcolm Claridge</span>,
@@ -249,8 +251,10 @@
 		<span class="player baron">Lady Elektra</span>
 		of the Fjord Baronies brokered an uneasy alliance. For unknown reasons, the Yesha Empire sent envoys
 		also offering to unite in battle. When asked why, their leader simply stated "<span
-			class="player yesha">Ijustwanttoplay</span
-		>."
+			class="player yesha"
+		>
+			Ijustwanttoplay
+		</span>."
 		<span class="player yesha">Jaylin</span>
 		and <span class="player yesha">Zennoch</span> followed suit, cementing the
 		<span class="alliance">Magisterial Consortium</span>.
@@ -315,8 +319,10 @@
 		Once again, the Yeshans send
 		<span class="player yesha">Jaylin</span>,
 		<span class="player yesha">Zennoch</span>, and their oddly spoken leader, "<span
-			class="player yesha">Ijustwanttoplay</span
-		>" to hold the central region.
+			class="player yesha"
+		>
+			Ijustwanttoplay
+		</span>" to hold the central region.
 	</p>
 	<p>
 		Despite any effort, the Vanguard Liberators fell back on all fronts due to the
@@ -367,8 +373,8 @@
 		mainland. With the Great Reach formed, they needed to expand their gains north and south to
 		ensure the construction project would proceed uninterrupted. The Arashi insisted on forcing
 		their way north, finally driving Anglea off the mainland at Hanat. This was the <u>
-			final blow against the Emerald Horizon</u
-		>, or should have been. Arashi raiders, satisfied at their victory against Anglean forces in
+			final blow against the Emerald Horizon
+		</u>, or should have been. Arashi raiders, satisfied at their victory against Anglean forces in
 		Hanat, and rumored fearful of flying their ships across so much water, began to travel back to
 		their desert homes. There, they immediately resumed attacking Yeshan territories. This
 		destabilized the alliance between Yesha and the Baronites. While still friendly to one another,
@@ -490,8 +496,10 @@
 		south. The Angleans quickly accepted the offer, given the choice of forming an alliance or
 		letting Yesha take control of all supply routes. The Arashi also accepted the alliance, finding
 		it intriguing, as well as helpful in ousting Mercantile forays into their lands. Together, the <span
-			class="alliance">Sanguine March</span
-		> alliance began their move east.
+			class="alliance"
+		>
+			Sanguine March
+		</span> alliance began their move east.
 	</p>
 	<p>
 		On the eastern fronts, Chaladon had been weakened by previous failed wars. Despite this, they
@@ -578,9 +586,9 @@
 		<span class="player arashi">Bemapo</span>, and
 		<span class="player arashi">Mister BOOM</span>
 		to tread lightly in Chaladon lands, which was promptly ignored by the main Arashi armada as a sign
-		of weakness. Instead, they took control of one of the oldest libraries in Itonia, threatening to
-		burn it if a worthy foe did not come to stand against them. With all Chaladonian forces diverted
-		elsewhere, the deed was done.
+		of weakness. Instead, they took control of one of the oldest libraries in Itonia, threatening to burn
+		it if a worthy foe did not come to stand against them. With all Chaladonian forces diverted elsewhere,
+		the deed was done.
 		<span class="player yesha">Vgmddg</span>
 		and
 		<span class="player yesha">Katsu Kaishu</span>, of Yesha, reported complete destruction.
@@ -711,8 +719,10 @@
 		treaty to become a subordinate of Anglea to peacefully get their lands back, "When time comes."
 		This also gave them a very powerful ally against the Mercantile Guild, which was still trying to
 		completely overrun their land and destroy their faction itself. This solidified the <span
-			class="alliance">Northwind Alliance</span
-		>.
+			class="alliance"
+		>
+			Northwind Alliance
+		</span>.
 	</p>
 	<p>
 		In the west, the Arashi still had but one goal. Everything was ignored in the face of their
@@ -730,9 +740,9 @@
 		them through. They decided to wisely avoid a war on two sides and allow the Arashi to pass
 		through. This formed a loose alliance between the three factions. One of following in the wake
 		of a charging bull, instead of standing its path. A Mercantile privateer looking to turn a
-		profit on 'genuine war merchandise' coined (and copyrighted) the name '<span class="alliance"
-			>Loess Collaboration</span
-		>' for the newfound alliance.
+		profit on 'genuine war merchandise' coined (and copyrighted) the name '<span class="alliance">
+			Loess Collaboration
+		</span>' for the newfound alliance.
 	</p>
 	<p>Thus, war was met.</p>
 </article>
@@ -755,10 +765,10 @@
 		helped clear our way to the objective, while weakening their own forces.
 		<span class="player anglean">Redbrd</span>
 		has proven to be an invaluable asset in this charge. His efforts have deflected all attacks and spearheaded
-		countless operations while solidifying the privateer forces under our order. We will continue to
-		utilize his expertise. As long as he believes the honor dual is genuine, we should not have an issue
-		with his loyalty. Continue moving forward with the operation. We have shifted a significant portion
-		of our forces, including
+		countless operations while solidifying the privateer forces under our order. We will continue to utilize
+		his expertise. As long as he believes the honor dual is genuine, we should not have an issue with
+		his loyalty. Continue moving forward with the operation. We have shifted a significant portion of
+		our forces, including
 		<span class="player anglean">Paul the Fox</span>, to fight on the Chaladon/Mercantile fronts to
 		distract from the primary goal. We do not want to raise their curiosity.
 		<span class="player chaladon">Sterbehilfe e.V.</span>

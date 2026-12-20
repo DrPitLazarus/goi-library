@@ -1,11 +1,11 @@
 <script lang="ts">
-	import assetBookCover from '$lib/assets/books/lusses-travels.webp';
-	import { maps, getToc } from '$lib/data/maps';
+	import assetBookCover from '#lib/assets/books/lusses-travels.webp';
+	import { maps, getToc } from '#lib/data/maps.js';
 	import slug from 'slug';
-	import TOC from '$lib/components/TOC.svelte';
+	import TOC from '#lib/components/TOC.svelte';
 	import { page } from '$app/state';
 
-	const assetsMaps = import.meta.glob('$lib/assets/maps/*.webp', { eager: true });
+	const assetsMaps = import.meta.glob('#lib/assets/maps/*.webp', { eager: true });
 
 	function getMapImage(filename: string) {
 		return (assetsMaps[`/src/lib/assets/maps/${filename}`] as { default: string }).default;
@@ -78,8 +78,8 @@
 		{/each}
 		{#each area.maps as map}
 			<h3 id={slug(map.mapTitle)}>{map.mapTitle}</h3>
-			<span
-				>Gamemode: {map.gamemode}<br />
+			<span>
+				Gamemode: {map.gamemode}<br />
 				Ships: {map.ships} <br />
 				Difficulty: {map.difficulty}<br />
 				{#if map.text}
