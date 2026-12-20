@@ -47,15 +47,16 @@
 
 {#snippet valueCell(val: unknown, colorClass: string)}
 	{#if val === undefined}
-		<span class="text-muted-foreground font-mono">—</span>
+		<span class="font-mono text-muted-foreground">—</span>
 	{:else if isComplexValue(val)}
 		<details>
 			<summary class={`cursor-pointer font-mono ${colorClass}`}>
 				{summarizeComplex(val)}
 			</summary>
 			<pre
-				class="bg-muted mt-1 max-h-80 overflow-auto rounded p-2 text-xs whitespace-pre-wrap break-all {colorClass}"
-			>{formatComplex(val)}</pre>
+				class="mt-1 max-h-80 overflow-auto rounded bg-muted p-2 text-xs break-all whitespace-pre-wrap {colorClass}">{formatComplex(
+					val,
+				)}</pre>
 		</details>
 	{:else}
 		<span class={`font-mono break-all ${colorClass}`}>{JSON.stringify(val)}</span>

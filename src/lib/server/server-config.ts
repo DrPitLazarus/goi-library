@@ -8,7 +8,7 @@ import {
 	normalizeDamageType,
 	type CalculatorAmmo,
 	type CalculatorGun,
-} from '$lib/damage-calculator';
+} from '#lib/damage-calculator.ts';
 
 export const ENTITY_PREFIX = 'Muse.Goi2.Entity.';
 export const IGNORED_ENTITY_TYPES = new Set(['BadWord']);
@@ -123,9 +123,7 @@ export function normalizeConfigPayload(rawData: unknown): NormalizedConfigPayloa
 	for (const requiredType of REQUIRED_ENTITY_TYPES) {
 		const list = byType.get(requiredType);
 		if (!list || list.length === 0) {
-			throw new ConfigValidationError(
-				`Missing or empty required entity type "${requiredType}".`,
-			);
+			throw new ConfigValidationError(`Missing or empty required entity type "${requiredType}".`);
 		}
 	}
 
@@ -143,9 +141,7 @@ export function normalizeConfigPayload(rawData: unknown): NormalizedConfigPayloa
 		for (let i = 0; i < items.length; i++) {
 			const item = items[i];
 			if (!item || typeof item !== 'object' || Array.isArray(item)) {
-				throw new ConfigValidationError(
-					`Entity "${entityType}[${i}]" must be a JSON object.`,
-				);
+				throw new ConfigValidationError(`Entity "${entityType}[${i}]" must be a JSON object.`);
 			}
 			const record = item as Record<string, unknown>;
 			const rawKeyVal = record[keyField];
@@ -579,7 +575,9 @@ export async function getEntityChangeSummaryForVersion(
 		.select({
 			entityKey: serverConfigChange.entityKey,
 			changeType: serverConfigChange.changeType,
-			oldDisplayName: sql<string | null>`CASE WHEN ${serverConfigChange.changeType} = 'removed' THEN COALESCE(NULLIF(${oldEntity.data}->'NameText'->>'En', ''), NULLIF(${oldEntity.data}->>'Name', '')) ELSE NULL END`,
+			oldDisplayName: sql<
+				string | null
+			>`CASE WHEN ${serverConfigChange.changeType} = 'removed' THEN COALESCE(NULLIF(${oldEntity.data}->'NameText'->>'En', ''), NULLIF(${oldEntity.data}->>'Name', '')) ELSE NULL END`,
 		})
 		.from(serverConfigChange)
 		.leftJoin(oldEntity, eq(serverConfigChange.oldEntityId, oldEntity.id))
@@ -789,8 +787,7 @@ export async function getSkillsForVersion(versionId: number) {
 			coopOnly: Boolean(row.data.CoopOnly),
 			defaultUnlocked: Boolean(row.data.DefaultUnlocked),
 			goldenAssetId: Number(row.data.GoldenAssetId),
-			specialAbilityId:
-				row.data.SpecialAbility != null ? Number(row.data.SpecialAbility.Id) : null,
+			specialAbilityId: row.data.SpecialAbility != null ? Number(row.data.SpecialAbility.Id) : null,
 			nameEn: row.data.NameText?.En ?? '',
 			descriptionEn: row.data.DescriptionText?.En ?? '',
 		}))
@@ -892,9 +889,7 @@ export async function getItemsByTypeForVersion(
 				sql`${serverConfigEntity.data}->>'Type' = ${itemType}`,
 			),
 		);
-	return rows
-		.map((row) => row.data as RawConfigItem)
-		.sort((a, b) => Number(a.Id) - Number(b.Id));
+	return rows.map((row) => row.data as RawConfigItem).sort((a, b) => Number(a.Id) - Number(b.Id));
 }
 
 export async function getItemsByDecorationTypeForVersion(
@@ -915,9 +910,7 @@ export async function getItemsByDecorationTypeForVersion(
 				sql`${serverConfigEntity.data}->>'DecorationType' = ${decorationType}`,
 			),
 		);
-	return rows
-		.map((row) => row.data as RawConfigItem)
-		.sort((a, b) => Number(a.Id) - Number(b.Id));
+	return rows.map((row) => row.data as RawConfigItem).sort((a, b) => Number(a.Id) - Number(b.Id));
 }
 
 export async function getSkillConfigsRawForVersion(versionId: number) {
@@ -1191,8 +1184,15 @@ async function fetchEntityIdBatches<T>(
 export async function compareServerConfigVersionsPage(
 	options: CompareServerConfigVersionsOptions,
 ): Promise<CompareServerConfigVersionsPageResult> {
-	const { fromVersionId, toVersionId, entityType, changeType = 'all', search, offset, limit } =
-		options;
+	const {
+		fromVersionId,
+		toVersionId,
+		entityType,
+		changeType = 'all',
+		search,
+		offset,
+		limit,
+	} = options;
 	const includeSummary = options.includeSummary ?? true;
 
 	if (fromVersionId === toVersionId) {
@@ -1360,7 +1360,9 @@ export async function compareServerConfigVersionsPage(
 		filtered = filtered.filter((c) => c.changeType === changeType);
 	}
 
-	const displayNameExpr = sql<string | null>`COALESCE(NULLIF(${serverConfigEntity.data}->'NameText'->>'En', ''), NULLIF(${serverConfigEntity.data}->>'Name', ''))`;
+	const displayNameExpr = sql<
+		string | null
+	>`COALESCE(NULLIF(${serverConfigEntity.data}->'NameText'->>'En', ''), NULLIF(${serverConfigEntity.data}->>'Name', ''))`;
 	const displayNameById = new Map<number, string | null>();
 
 	const q = search?.trim().toLowerCase() ?? '';
@@ -1726,7 +1728,7 @@ function isPlayerShipName(name: string): boolean {
 
 function normalizeYawDegrees(raw: number): number {
 	if (!Number.isFinite(raw)) return 0;
-	let deg = (((raw + 180) % 360) + 360) % 360 - 180;
+	let deg = ((((raw + 180) % 360) + 360) % 360) - 180;
 	if (deg === -180) deg = 180;
 	return Object.is(deg, -0) ? 0 : deg;
 }
@@ -1940,9 +1942,7 @@ export async function getShipModelsForVersion(
 				? Math.sqrt((totalTorque * RAD_TO_DEG) / (444444 * angularDrag))
 				: 0;
 		const turnAcceleration =
-			totalTorque > 0 && momentOfInertia > 0
-				? (totalTorque / momentOfInertia) * RAD_TO_DEG
-				: 0;
+			totalTorque > 0 && momentOfInertia > 0 ? (totalTorque / momentOfInertia) * RAD_TO_DEG : 0;
 		const verticalSpeed =
 			lift > 0 && verticalDrag > 0 ? Math.sqrt(lift / (4444 * verticalDrag)) : 0;
 		const verticalAcceleration = lift > 0 && hullWeight > 0 ? lift / hullWeight : 0;
@@ -2385,12 +2385,7 @@ export async function getDamageCalculatorDataForVersion(
 
 		const ammoTypes: CalculatorAmmo[] = skillRows
 			.map((row) => row.data as RawSkillConfig)
-			.filter(
-				(s) =>
-					Boolean(s.Public) &&
-					!s.Name.startsWith('ai') &&
-					!s.Name.startsWith('coop'),
-			)
+			.filter((s) => Boolean(s.Public) && !s.Name.startsWith('ai') && !s.Name.startsWith('coop'))
 			.map((s) => {
 				let modifyDamage = 0;
 				let modifyPrimaryDamage = 0;

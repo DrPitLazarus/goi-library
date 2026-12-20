@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import * as Select from '$lib/components/ui/select';
-	import * as Table from '$lib/components/ui/table';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import { Label } from '#lib/components/ui/label/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import * as Table from '#lib/components/ui/table/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 	import {
 		calculateGunDamage,
 		COMPONENT_HP_REFERENCE,
@@ -24,7 +24,7 @@
 		type DamageByTarget,
 		type DamageMetrics,
 		type DamageTypeKey,
-	} from '$lib/damage-calculator';
+	} from '#lib/damage-calculator.ts';
 
 	let { data } = $props();
 
@@ -40,10 +40,10 @@
 	let lightGuns = $derived(visibleGuns.filter((g) => g.size === 'SMALL'));
 	let heavyGuns = $derived(visibleGuns.filter((g) => g.size === 'MEDIUM'));
 	let otherGuns = $derived(visibleGuns.filter((g) => g.size !== 'SMALL' && g.size !== 'MEDIUM'));
-
 	let selectedGun = $derived(
 		data.guns.find((g) => g.id === selectedGunId) ?? visibleGuns[0] ?? data.guns[0] ?? null,
 	);
+
 	let selectedAmmo = $derived(
 		selectedAmmoId !== null
 			? (data.ammoTypes.find((a) => a.activationId === selectedAmmoId) ?? null)
@@ -98,7 +98,7 @@
 		ammo?: number | null;
 		buff?: boolean;
 	}): string {
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 
 		const nextScope = updates.scope !== undefined ? updates.scope : scope;
 		if (nextScope === 'player') params.delete('scope');
@@ -113,6 +113,7 @@
 		else params.set('ammo', String(nextAmmo));
 
 		const nextBuff = updates.buff !== undefined ? updates.buff : buffEnabled;
+
 		if (!nextBuff) params.delete('buff');
 		else params.set('buff', '1');
 
@@ -126,7 +127,7 @@
 	}
 
 	function navigateUrl(url: string) {
-		replaceState(url, page.state);
+		goto(url, { shallow: true, replace: true, state: page.state });
 	}
 
 	function setScope(nextScope: 'player' | 'all') {
@@ -367,7 +368,7 @@
 											({formatDelta(delta)})
 										</span>
 									</div>
-									<div class="text-muted-foreground text-[11px]">
+									<div class="text-[11px] text-muted-foreground">
 										Normal: {formatDamageNum(normVal)}
 									</div>
 								{:else}
@@ -396,7 +397,7 @@
 />
 
 {#if data.guns.length === 0}
-	<p class="text-muted-foreground text-sm">No gun data available for this server config version.</p>
+	<p class="text-sm text-muted-foreground">No gun data available for this server config version.</p>
 {:else}
 	<Card.Root class="my-2.5 py-3">
 		<Card.Content class="space-y-2.5 px-4">
@@ -522,7 +523,7 @@
 						bind:value={targetDistance}
 						class="h-8 w-24 font-mono text-xs"
 					/>
-					<span class="text-muted-foreground text-xs">
+					<span class="text-xs text-muted-foreground">
 						Ideal ≤ {formatStatNum(activeResult.falloffStartDistance, 0)}m · Falloff modifier:
 						<strong class="text-foreground">
 							{formatStatNum(activeResult.distanceModifier * 100, 1)}%
@@ -558,7 +559,7 @@
 				</div>
 
 				{#if selectedGun.descriptionEn}
-					<p class="text-muted-foreground my-0 text-xs">{selectedGun.descriptionEn}</p>
+					<p class="my-0 text-xs text-muted-foreground">{selectedGun.descriptionEn}</p>
 				{/if}
 
 				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -578,7 +579,7 @@
 											)}
 											<span class="font-sans">{DAMAGE_TYPE_LABELS[selectedGun.directType]}</span>
 											{#if selectedGun.projectilesPerShot > 1}
-												<span class="text-muted-foreground font-sans text-[11px]">
+												<span class="font-sans text-[11px] text-muted-foreground">
 													({formatStatNum(selectedGun.directAmountPerProjectile, 2)} ×
 													{selectedGun.projectilesPerShot})
 												</span>
@@ -607,7 +608,7 @@
 											)}
 											<span class="font-sans">{DAMAGE_TYPE_LABELS[selectedGun.burstType]}</span>
 											{#if selectedGun.projectilesPerShot > 1}
-												<span class="text-muted-foreground font-sans text-[11px]">
+												<span class="font-sans text-[11px] text-muted-foreground">
 													({formatStatNum(selectedGun.burstAmountPerProjectile, 2)} ×
 													{selectedGun.projectilesPerShot})
 												</span>
@@ -797,7 +798,7 @@
 							Damage Output (Normal Ammo)
 						{/if}
 					</h2>
-					<span class="text-muted-foreground text-xs">
+					<span class="text-xs text-muted-foreground">
 						DPS (1 clip) = Damage/Clip ÷ Clip Time · DPS (with Reload) = Damage/Clip ÷ Cycle Time
 					</span>
 				</div>
@@ -823,7 +824,7 @@
 						ammoResult?.aoe ?? null,
 					)}
 				{:else}
-					<p class="text-muted-foreground mt-2.5 mb-0 text-xs">AoE / Burst Damage: None</p>
+					<p class="mt-2.5 mb-0 text-xs text-muted-foreground">AoE / Burst Damage: None</p>
 				{/if}
 
 				{#if hasPrimary && hasAoe}
@@ -872,7 +873,7 @@
 					{/each}
 				</Table.Body>
 			</Table.Root>
-			<div class="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
 				<span class="inline-flex items-center gap-1">
 					<span class="inline-block h-3 w-3 rounded-xs border bg-emerald-500/20"></span> ≥1.5×
 				</span>
@@ -911,7 +912,7 @@
 							<Table.Cell class="px-2 py-1 text-right font-mono text-xs whitespace-nowrap">
 								{item.hp.toLocaleString()}
 								{#if item.note}
-									<span class="text-muted-foreground font-sans text-[11px]">
+									<span class="font-sans text-[11px] text-muted-foreground">
 										({item.note})
 									</span>
 								{/if}

@@ -1,12 +1,11 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
 import { gunzipSync } from 'node:zlib';
 import {
 	ConfigValidationError,
 	ingestServerConfig,
 	listServerConfigVersions,
 	sha256Hex,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 const MAX_COMPRESSED_BYTES = 15 * 1024 * 1024;
 const MAX_DECOMPRESSED_BYTES = 50 * 1024 * 1024;
@@ -19,7 +18,7 @@ function parseOptionalInt(value: unknown): number | null {
 
 export const GET: RequestHandler = async () => {
 	const versions = await listServerConfigVersions();
-	return json({ success: true, versions });
+	return Response.json({ success: true, versions });
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -27,19 +26,16 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (contentLengthHeader) {
 		const contentLength = Number(contentLengthHeader);
 		if (Number.isFinite(contentLength) && contentLength > MAX_COMPRESSED_BYTES) {
-			return json(
-				{ success: false, message: 'Payload too large.' },
-				{ status: 413 },
-			);
+			return Response.json({ success: false, message: 'Payload too large.' }, { status: 413 });
 		}
 	}
 
 	const rawBuffer = Buffer.from(await request.arrayBuffer());
 	if (rawBuffer.length === 0) {
-		return json({ success: false, message: 'Empty request body.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Empty request body.' }, { status: 400 });
 	}
 	if (rawBuffer.length > MAX_COMPRESSED_BYTES) {
-		return json({ success: false, message: 'Payload too large.' }, { status: 413 });
+		return Response.json({ success: false, message: 'Payload too large.' }, { status: 413 });
 	}
 
 	const contentEncoding = request.headers.get('content-encoding')?.toLowerCase() ?? '';
@@ -58,16 +54,13 @@ export const POST: RequestHandler = async ({ request }) => {
 			'code' in err &&
 			(err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE'
 		) {
-			return json(
-				{ success: false, message: 'Decompressed payload too large.' },
-				{ status: 413 },
-			);
+			return Response.json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
 		}
-		return json({ success: false, message: 'Failed to decompress gzip payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Failed to decompress gzip payload.' }, { status: 400 });
 	}
 
 	if (jsonBuffer.length > MAX_DECOMPRESSED_BYTES) {
-		return json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
+		return Response.json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
 	}
 
 	const computedRawHash = sha256Hex(jsonBuffer);
@@ -76,7 +69,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	try {
 		parsed = JSON.parse(jsonBuffer.toString('utf8'));
 	} catch {
-		return json({ success: false, message: 'Invalid JSON payload.' }, { status: 400 });
+		return Response.json({ success: false, message: 'Invalid JSON payload.' }, { status: 400 });
 	}
 
 	const isWrapped =
@@ -93,7 +86,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const headerRawHash = request.headers.get('x-raw-hash');
 	if (headerRawHash && headerRawHash.toLowerCase() !== computedRawHash) {
-		return json(
+		return Response.json(
 			{ success: false, message: 'X-Raw-Hash does not match decompressed payload.' },
 			{ status: 400 },
 		);
@@ -127,7 +120,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (seenAtRaw) {
 		const parsedDate = new Date(seenAtRaw);
 		if (Number.isNaN(parsedDate.getTime())) {
-			return json({ success: false, message: 'Invalid seenAt timestamp.' }, { status: 400 });
+			return Response.json({ success: false, message: 'Invalid seenAt timestamp.' }, { status: 400 });
 		}
 		seenAt = parsedDate;
 	}
@@ -141,10 +134,10 @@ export const POST: RequestHandler = async ({ request }) => {
 			label,
 			seenAt,
 		});
-		return json({ success: true, ...result });
+		return Response.json({ success: true, ...result });
 	} catch (err) {
 		if (err instanceof ConfigValidationError) {
-			return json({ success: false, message: err.message }, { status: 400 });
+			return Response.json({ success: false, message: err.message }, { status: 400 });
 		}
 		throw err;
 	}

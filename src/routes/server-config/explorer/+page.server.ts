@@ -8,7 +8,7 @@ import {
 	setServerConfigCacheHeaders,
 	type EntityRevisionItem,
 	type EntitySummaryItem,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url, setHeaders }) => {
 	const title = 'Entity Explorer';

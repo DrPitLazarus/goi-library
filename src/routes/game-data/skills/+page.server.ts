@@ -4,7 +4,7 @@ import {
 	getSkillsForVersion,
 	resolveServerConfigVersion,
 	setServerConfigCacheHeaders,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url, setHeaders }) => {
 	const title = 'Skills';
@@ -32,10 +32,7 @@ export const load = (async ({ url, setHeaders }) => {
 		if (change.changeType === 'removed') {
 			removedSkills.push({
 				activationId: change.entityKey,
-				name:
-					change.oldData?.NameText?.En ||
-					change.oldData?.Name ||
-					`Skill ${change.entityKey}`,
+				name: change.oldData?.NameText?.En || change.oldData?.Name || `Skill ${change.entityKey}`,
 			});
 		} else {
 			changesByKey.set(change.entityKey, change.changeType);

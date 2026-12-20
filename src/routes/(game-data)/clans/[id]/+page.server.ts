@@ -1,4 +1,4 @@
-import { getClan, getClanMembers } from '$lib/server/db';
+import { getClan, getClanMembers } from '#lib/server/db/index.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 

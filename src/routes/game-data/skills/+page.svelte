@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 	let { data } = $props();
 
-	let addedCount = $derived(
-		data.skillConfig.filter((row) => row.changeType === 'added').length,
-	);
+	let addedCount = $derived(data.skillConfig.filter((row) => row.changeType === 'added').length);
 	let modifiedCount = $derived(
 		data.skillConfig.filter((row) => row.changeType === 'modified').length,
 	);
@@ -37,7 +35,7 @@
 />
 
 {#if data.serverConfig.selectedVersion}
-	<p class="text-muted-foreground mb-3 text-sm">
+	<p class="mb-3 text-sm text-muted-foreground">
 		{data.skillConfig.length.toLocaleString()} items
 		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
 			— {changeSummaryParts.join(', ')} in this version

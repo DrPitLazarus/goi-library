@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import SafeFormattedText from '$lib/components/SafeFormattedText.svelte';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import SafeFormattedText from '#lib/components/SafeFormattedText.svelte';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
 	let profilePictures = $derived(data.profilePictures);
 
-	const assets = import.meta.glob('$lib/assets/items/profile-pictures/*.webp', { eager: true });
+	const assets = import.meta.glob('#lib/assets/items/profile-pictures/*.webp', { eager: true });
 
 	function getImage(filename: string) {
 		return (

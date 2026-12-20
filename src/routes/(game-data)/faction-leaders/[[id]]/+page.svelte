@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { sub, isBefore } from 'date-fns';
-	import { factionNames, formatDate, parsePlayerName, timeAgo } from '$lib/shared';
+	import { factionNames, formatDate, parsePlayerName, timeAgo } from '#lib/shared.ts';
 	import slug from 'slug';
-	import * as Card from '$lib/components/ui/card';
-	import * as Table from '$lib/components/ui/table';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Table from '#lib/components/ui/table/index.ts';
 
 	let { data } = $props();
 
@@ -102,8 +102,9 @@
 												{leader.rank}
 											</Table.Cell>
 											<Table.Cell class="p-2">
-												<a href="/players/{leader.userId}">{parsePlayerName(leader.userName).displayName}</a
-												>
+												<a href="/players/{leader.userId}">
+													{parsePlayerName(leader.userName).displayName}
+												</a>
 											</Table.Cell>
 											<Table.Cell class="p-2 text-right">
 												{leader.efforts.toLocaleString()}
@@ -129,7 +130,7 @@
 </Card.Root>
 
 {#if data.pastLeaderLists.results}
-	<Card.Root class="my-4 sm:w-fit max-h-svh overflow-auto scrollbar-thumb-accent">
+	<Card.Root class="my-4 max-h-svh scrollbar-thumb-accent overflow-auto sm:w-fit">
 		<Card.Content>
 			<h2 id="past-leader-lists" class="mt-0!">
 				<a href="#past-leader-lists">Past Leader Lists</a>

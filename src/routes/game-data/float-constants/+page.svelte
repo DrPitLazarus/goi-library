@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import ServerConfigVersionSelect from '$lib/components/ServerConfigVersionSelect.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 	let { data } = $props();
 
-	let addedCount = $derived(
-		data.floatConstants.filter((row) => row.changeType === 'added').length,
-	);
+	let addedCount = $derived(data.floatConstants.filter((row) => row.changeType === 'added').length);
 	let modifiedCount = $derived(
 		data.floatConstants.filter((row) => row.changeType === 'modified').length,
 	);
@@ -31,7 +29,7 @@
 />
 
 {#if data.serverConfig.selectedVersion}
-	<p class="text-muted-foreground mb-3 text-sm">
+	<p class="mb-3 text-sm text-muted-foreground">
 		{data.floatConstants.length.toLocaleString()} items
 		{#if !data.isInitialVersion && changeSummaryParts.length > 0}
 			— {changeSummaryParts.join(', ')} in this version
@@ -59,7 +57,7 @@
 						{:else if float.changeType === 'modified'}
 							<Badge variant="secondary">Modified</Badge>
 							{#if float.previousValue !== null}
-								<span class="text-muted-foreground ml-1 text-xs">
+								<span class="ml-1 text-xs text-muted-foreground">
 									(was {float.previousValue.toFixed(2)})
 								</span>
 							{/if}

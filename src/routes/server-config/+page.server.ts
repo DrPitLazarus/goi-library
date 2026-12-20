@@ -4,7 +4,7 @@ import {
 	compareServerConfigVersionsPage,
 	listServerConfigVersions,
 	type DiffChangeType,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url }) => {
 	const title = 'Server Config Versions';

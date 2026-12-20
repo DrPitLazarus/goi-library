@@ -7,7 +7,7 @@ import {
 	type ChangeCounts,
 	type DiffChangeType,
 	type VersionEntityDiff,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url }) => {
 	const title = 'Compare Server Config Versions';

@@ -2,8 +2,7 @@ import mysql from 'mysql2';
 import postgres from 'postgres';
 
 const MYSQL_URL = process.env.MYSQL_URL;
-const POSTGRES_URL =
-	process.env.POSTGRES_URL || process.env.DB_URL_PROD || process.env.DB_URL_DEV;
+const POSTGRES_URL = process.env.POSTGRES_URL || process.env.DB_URL_PROD || process.env.DB_URL_DEV;
 const SHOULD_TRUNCATE = process.argv.includes('--truncate');
 
 if (!MYSQL_URL || !POSTGRES_URL) {
@@ -428,9 +427,7 @@ async function flushBatch(pg, table, batch) {
 
 async function migrateTable(mysqlStreamConn, mysqlMetaConn, pg, table) {
 	const batchSize = table.batchSize ?? 500;
-	const [[countRow]] = await mysqlMetaConn.query(
-		`SELECT COUNT(*) AS cnt FROM \`${table.name}\``,
-	);
+	const [[countRow]] = await mysqlMetaConn.query(`SELECT COUNT(*) AS cnt FROM \`${table.name}\``);
 	const totalRows = Number(countRow.cnt);
 
 	if (totalRows === 0) {
@@ -488,9 +485,7 @@ async function verifyCounts(mysqlMetaConn, pg) {
 	let mismatchCount = 0;
 
 	for (const table of TABLES) {
-		const [[myRow]] = await mysqlMetaConn.query(
-			`SELECT COUNT(*) AS cnt FROM \`${table.name}\``,
-		);
+		const [[myRow]] = await mysqlMetaConn.query(`SELECT COUNT(*) AS cnt FROM \`${table.name}\``);
 		const [pgRow] = await pg`SELECT COUNT(*)::bigint AS cnt FROM ${pg(table.name)}`;
 		const myCount = Number(myRow.cnt);
 		const pgCount = Number(pgRow.cnt);
@@ -556,11 +551,7 @@ async function main() {
 			console.log(`\nAll 21 tables migrated and verified cleanly in ${elapsedSec}s!`);
 		}
 	} finally {
-		await Promise.allSettled([
-			mysqlMetaConn.end(),
-			mysqlCountConn.end(),
-			pg.end({ timeout: 5 }),
-		]);
+		await Promise.allSettled([mysqlMetaConn.end(), mysqlCountConn.end(), pg.end({ timeout: 5 })]);
 	}
 }
 

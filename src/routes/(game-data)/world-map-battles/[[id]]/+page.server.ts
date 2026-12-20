@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { query } from '$lib/server/db';
+import { query } from '#lib/server/db/index.ts';
 import { error } from '@sveltejs/kit';
 
 export const load = (async ({ params, url }) => {

@@ -1,9 +1,7 @@
 <script lang="ts">
 	let { text }: { text: string } = $props();
 
-	type TextToken =
-		| { kind: 'br' }
-		| { kind: 'text'; text: string; italic: boolean; bold: boolean };
+	type TextToken = { kind: 'br' } | { kind: 'text'; text: string; italic: boolean; bold: boolean };
 
 	const TAG_RE = /<(\/?)(i|em|b|strong|br)\s*\/?>/gi;
 

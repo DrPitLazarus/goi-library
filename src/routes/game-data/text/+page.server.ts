@@ -4,7 +4,7 @@ import {
 	getTextForVersion,
 	resolveServerConfigVersion,
 	setServerConfigCacheHeaders,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 export const load = (async ({ url, setHeaders }) => {
 	const title = 'Text';

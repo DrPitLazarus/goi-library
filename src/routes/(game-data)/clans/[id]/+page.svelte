@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { clanRoles, formatDate, parsePlayerName, timeAgo } from '$lib/shared';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { clanRoles, formatDate, parsePlayerName, timeAgo } from '#lib/shared.ts';
 
 	let { data } = $props();
 	let clan = $derived(data.clan.results[0]);

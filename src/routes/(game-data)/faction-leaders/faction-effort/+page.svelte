@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card';
-	import * as Table from '$lib/components/ui/table';
-	import { factionNames, formatDate } from '$lib/shared';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Table from '#lib/components/ui/table/index.ts';
+	import { factionNames, formatDate } from '#lib/shared.ts';
 
 	let { data } = $props();
 	let title = $derived(data.title);
@@ -20,35 +20,35 @@
 {#if factionEfforts.results.length === 0}
 	<p class="text-muted-foreground">No faction effort data recorded yet.</p>
 {:else}
-<div class="flex gap-2 flex-col sm:flex-row flex-wrap my-4">
-	<div class="flex gap-2 flex-col w-full sm:w-fit">
-		<!-- Effort Totals -->
-		<Card.Root>
-			<Card.Content>
-				<h3 class="mt-0!">Effort Totals</h3>
-				{#if timeRange}
-					<p>From {timeRange}.</p>
-				{/if}
-				<Table.Root class="mt-2">
-					<Table.Header>
-						<Table.Row>
-							<Table.Head class="px-2 min-w-34">Faction</Table.Head>
-							<Table.Head class="px-2 text-right">Top Effort</Table.Head>
-							<Table.Head class="px-2 min-w-18 text-right">Effort</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each factionEfforts.results as row}
+	<div class="my-4 flex flex-col flex-wrap gap-2 sm:flex-row">
+		<div class="flex w-full flex-col gap-2 sm:w-fit">
+			<!-- Effort Totals -->
+			<Card.Root>
+				<Card.Content>
+					<h3 class="mt-0!">Effort Totals</h3>
+					{#if timeRange}
+						<p>From {timeRange}.</p>
+					{/if}
+					<Table.Root class="mt-2">
+						<Table.Header>
 							<Table.Row>
-								<Table.Cell class="p-2">{factionNames[row.factionId]}</Table.Cell>
-								<Table.Cell class="p-2 text-right">{row.topEffort.toLocaleString()}</Table.Cell>
-								<Table.Cell class="p-2 text-right">{row.effort.toLocaleString()}</Table.Cell>
+								<Table.Head class="min-w-34 px-2">Faction</Table.Head>
+								<Table.Head class="px-2 text-right">Top Effort</Table.Head>
+								<Table.Head class="min-w-18 px-2 text-right">Effort</Table.Head>
 							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			</Card.Content>
-		</Card.Root>
+						</Table.Header>
+						<Table.Body>
+							{#each factionEfforts.results as row}
+								<Table.Row>
+									<Table.Cell class="p-2">{factionNames[row.factionId]}</Table.Cell>
+									<Table.Cell class="p-2 text-right">{row.topEffort.toLocaleString()}</Table.Cell>
+									<Table.Cell class="p-2 text-right">{row.effort.toLocaleString()}</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</Card.Content>
+			</Card.Root>
+		</div>
 	</div>
-</div>
 {/if}

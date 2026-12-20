@@ -1,9 +1,9 @@
 <script lang="ts">
 	import '../app.css';
-	import favicon from '$lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
-	import { appName } from '$lib/shared';
-	import * as Breadcrumb from '$lib/components/ui/breadcrumb/index';
+	import { appName } from '#lib/shared.ts';
+	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.ts';
 
 	let { children } = $props();
 	let fullTitle = $derived(page.data?.title ? `${page.data.title} - ${appName}` : appName);

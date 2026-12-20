@@ -1,5 +1,5 @@
-import { getPlayer } from '$lib/server/db';
-import { parsePlayerName } from '$lib/shared';
+import { getPlayer } from '#lib/server/db/index.ts';
+import { parsePlayerName } from '#lib/shared.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 

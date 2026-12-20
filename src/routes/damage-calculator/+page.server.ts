@@ -3,7 +3,7 @@ import {
 	getDamageCalculatorDataForVersion,
 	resolveServerConfigVersion,
 	setServerConfigCacheHeaders,
-} from '$lib/server/server-config';
+} from '#lib/server/server-config.ts';
 
 function parsePositiveInt(raw: string | null): number | null {
 	if (!raw || !/^[1-9]\d*$/.test(raw)) return null;

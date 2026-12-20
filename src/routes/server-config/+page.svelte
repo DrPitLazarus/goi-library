@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Select from '$lib/components/ui/select';
-	import FieldDiffTable from '$lib/components/FieldDiffTable.svelte';
-	import { formatDate } from '$lib/shared';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import FieldDiffTable from '#lib/components/FieldDiffTable.svelte';
+	import { formatDate } from '#lib/shared.ts';
 
 	let { data } = $props();
 
@@ -29,16 +29,15 @@
 	}
 
 	function handleTypeFilterChange(value: string) {
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 		if (!value || value === 'ALL') {
 			params.delete('type');
 		} else {
 			params.set('type', value);
 		}
 		void goto(params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname, {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true,
+			replace: true,
+			reset: false,
 		});
 	}
 
@@ -152,7 +151,7 @@
 		if (changeTypeFilter === next) return;
 		changeTypeFilter = next;
 
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 		if (next === 'all') {
 			params.delete('changeType');
 		} else {
@@ -160,7 +159,7 @@
 		}
 		const target =
 			params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
-		void goto(target, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(target, { replace: true, reset: false });
 	}
 
 	let selectedEntityCounts = $derived(
@@ -247,7 +246,7 @@
 								{/if}
 							</td>
 							<td>{version.label ?? '—'}</td>
-							<td class="text-muted-foreground text-sm">{version.dataSetId ?? '—'}</td>
+							<td class="text-sm text-muted-foreground">{version.dataSetId ?? '—'}</td>
 							<td class="text-sm whitespace-nowrap">
 								{formatDate(new Date(version.firstSeenAt))}
 							</td>
@@ -267,11 +266,7 @@
 								{/if}
 							</td>
 							<td class="whitespace-nowrap">
-								<Button
-									variant="outline"
-									size="sm"
-									href={buildInspectUrl(version.id)}
-								>
+								<Button variant="outline" size="sm" href={buildInspectUrl(version.id)}>
 									Inspect
 								</Button>
 								{#if prevVersion}
@@ -294,7 +289,7 @@
 			<h2 class="mt-8">
 				Version v{data.selectedVersion.id} Details
 				{#if data.selectedVersion.label}
-					<span class="text-muted-foreground text-base font-normal">
+					<span class="text-base font-normal text-muted-foreground">
 						— {data.selectedVersion.label}
 					</span>
 				{/if}
@@ -306,8 +301,8 @@
 						href={buildExplorerUrl(entityType, null, data.selectedVersion.id)}
 						class="block no-underline"
 					>
-						<Card.Root class="hover:bg-muted/50 p-3 transition-colors">
-							<div class="text-muted-foreground truncate text-xs">{entityType}</div>
+						<Card.Root class="p-3 transition-colors hover:bg-muted/50">
+							<div class="truncate text-xs text-muted-foreground">{entityType}</div>
 							<div class="text-lg font-semibold">{count.toLocaleString()}</div>
 						</Card.Root>
 					</a>
@@ -317,7 +312,7 @@
 			<h3 class="mt-6">Changelog for v{data.selectedVersion.id}</h3>
 
 			{#if data.isInitialVersion}
-				<p class="text-muted-foreground text-sm">
+				<p class="text-sm text-muted-foreground">
 					This is the initial baseline snapshot. All {sumCounts(
 						data.selectedVersion.entityCounts,
 					).toLocaleString()} entities were recorded as initial state.
@@ -376,7 +371,7 @@
 							Removed ({removedCount.toLocaleString()})
 						</Button>
 					</div>
-					<span class="text-muted-foreground text-sm">
+					<span class="text-sm text-muted-foreground">
 						Showing {diffs.length.toLocaleString()} of {totalFilteredCount.toLocaleString()}
 						changes
 					</span>
@@ -387,7 +382,7 @@
 				{/if}
 
 				{#if totalFilteredCount === 0}
-					<p class="text-muted-foreground text-sm">No changes match this filter.</p>
+					<p class="text-sm text-muted-foreground">No changes match this filter.</p>
 				{:else}
 					<div class="space-y-3">
 						{#each diffs as diff (`${diff.entityType}:${diff.entityKey}`)}
@@ -411,7 +406,7 @@
 										{diff.entityType}.{diff.entityKey}
 									</a>
 									{#if diff.displayName}
-										<span class="text-muted-foreground text-sm">({diff.displayName})</span>
+										<span class="text-sm text-muted-foreground">({diff.displayName})</span>
 									{/if}
 									<Button variant="outline" size="sm" class="ml-auto" href={explorerUrl}>
 										View entity

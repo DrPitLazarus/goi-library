@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Select from '$lib/components/ui/select';
-	import { formatDate } from '$lib/shared';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import { formatDate } from '#lib/shared.ts';
 
 	interface VersionItem {
 		id: number;
@@ -26,9 +26,7 @@
 
 	let selectedValue = $derived(selectedVersionId !== null ? String(selectedVersionId) : '');
 	let isHistoric = $derived(
-		selectedVersionId !== null &&
-			latestVersionId !== null &&
-			selectedVersionId !== latestVersionId,
+		selectedVersionId !== null && latestVersionId !== null && selectedVersionId !== latestVersionId,
 	);
 	let selectedVersion = $derived(versions.find((v) => v.id === selectedVersionId) ?? null);
 
@@ -41,7 +39,7 @@
 	}
 
 	function buildUrlForVersion(versionId: number | null): string {
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 		if (versionId === null || versionId === latestVersionId) {
 			params.delete('v');
 		} else {
@@ -58,7 +56,7 @@
 </script>
 
 {#if versions.length === 0}
-	<p class="text-muted-foreground my-4 text-sm">No server config versions available.</p>
+	<p class="my-4 text-sm text-muted-foreground">No server config versions available.</p>
 {:else}
 	<div class="my-4 flex flex-wrap items-center gap-3">
 		<span class="text-sm font-medium">Server Config:</span>

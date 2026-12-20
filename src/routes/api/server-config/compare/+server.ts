@@ -1,9 +1,5 @@
 import type { RequestHandler } from './$types';
-import { json } from '@sveltejs/kit';
-import {
-	compareServerConfigVersionsPage,
-	type DiffChangeType,
-} from '$lib/server/server-config';
+import { compareServerConfigVersionsPage, type DiffChangeType } from '#lib/server/server-config.ts';
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const NON_NEGATIVE_INT_RE = /^\d+$/;
@@ -14,10 +10,10 @@ export const GET: RequestHandler = async ({ url }) => {
 	const rawTo = url.searchParams.get('to');
 
 	if (!rawFrom || !POSITIVE_INT_RE.test(rawFrom)) {
-		return json({ message: 'Invalid "from" version.' }, { status: 400 });
+		return Response.json({ message: 'Invalid "from" version.' }, { status: 400 });
 	}
 	if (!rawTo || !POSITIVE_INT_RE.test(rawTo)) {
-		return json({ message: 'Invalid "to" version.' }, { status: 400 });
+		return Response.json({ message: 'Invalid "to" version.' }, { status: 400 });
 	}
 
 	const fromVersionId = Number(rawFrom);
@@ -28,7 +24,7 @@ export const GET: RequestHandler = async ({ url }) => {
 
 	const rawChangeType = url.searchParams.get('changeType') ?? 'all';
 	if (!VALID_CHANGE_TYPES.has(rawChangeType)) {
-		return json({ message: 'Invalid "changeType" filter.' }, { status: 400 });
+		return Response.json({ message: 'Invalid "changeType" filter.' }, { status: 400 });
 	}
 	const changeType = rawChangeType as DiffChangeType | 'all';
 
@@ -38,7 +34,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	let offset = 0;
 	if (rawOffset !== null && rawOffset !== '') {
 		if (!NON_NEGATIVE_INT_RE.test(rawOffset)) {
-			return json({ message: 'Invalid "offset" parameter.' }, { status: 400 });
+			return Response.json({ message: 'Invalid "offset" parameter.' }, { status: 400 });
 		}
 		offset = Number(rawOffset);
 	}
@@ -51,7 +47,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		} else if (POSITIVE_INT_RE.test(rawLimit)) {
 			limit = Number(rawLimit);
 		} else {
-			return json({ message: 'Invalid "limit" parameter.' }, { status: 400 });
+			return Response.json({ message: 'Invalid "limit" parameter.' }, { status: 400 });
 		}
 	}
 
@@ -63,7 +59,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		} else if (rawIncludeSummary === 'false') {
 			includeSummary = false;
 		} else {
-			return json({ message: 'Invalid "includeSummary" parameter.' }, { status: 400 });
+			return Response.json({ message: 'Invalid "includeSummary" parameter.' }, { status: 400 });
 		}
 	}
 
@@ -78,5 +74,5 @@ export const GET: RequestHandler = async ({ url }) => {
 		includeSummary,
 	});
 
-	return json(result);
+	return Response.json(result);
 };

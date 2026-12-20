@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import * as Select from '$lib/components/ui/select';
-	import FieldDiffTable from '$lib/components/FieldDiffTable.svelte';
-	import { formatDate } from '$lib/shared';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import * as Card from '#lib/components/ui/card/index.ts';
+	import { Input } from '#lib/components/ui/input/index.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
+	import FieldDiffTable from '#lib/components/FieldDiffTable.svelte';
+	import { formatDate } from '#lib/shared.ts';
 
 	let { data } = $props();
 
@@ -30,7 +30,7 @@
 		changeType?: 'all' | 'added' | 'modified' | 'removed';
 		q?: string;
 	}): string {
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 
 		if (updates?.from !== undefined) {
 			if (updates.from === null) params.delete('from');
@@ -135,9 +135,8 @@
 		if (changeTypeFilter === next) return;
 		changeTypeFilter = next;
 		void goto(buildCurrentUrl({ changeType: next }), {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true,
+			replace: true,
+			reset: false,
 		});
 	}
 
@@ -146,9 +145,8 @@
 		if (selectedType === normalized) return;
 		selectedType = normalized;
 		void goto(buildCurrentUrl({ type: normalized }), {
-			replaceState: true,
-			keepFocus: true,
-			noScroll: true,
+			replace: true,
+			reset: false,
 		});
 	}
 
@@ -159,9 +157,8 @@
 		searchDebounceTimer = setTimeout(() => {
 			searchDebounceTimer = null;
 			void goto(buildCurrentUrl({ q: searchQuery }), {
-				replaceState: true,
-				keepFocus: true,
-				noScroll: true,
+				replace: true,
+				reset: false,
 			});
 		}, 200);
 	}
@@ -225,7 +222,7 @@
 
 <div class="my-4">
 	{#if data.versions.length === 0}
-		<p class="text-muted-foreground mt-4">No server config versions available to compare.</p>
+		<p class="mt-4 text-muted-foreground">No server config versions available to compare.</p>
 	{:else}
 		<div class="my-4 flex flex-wrap items-center gap-3">
 			<div class="flex items-center gap-2">
@@ -357,11 +354,11 @@
 		{/if}
 
 		{#if data.fromId === data.toId}
-			<p class="text-muted-foreground text-sm">Select two different versions to compare.</p>
+			<p class="text-sm text-muted-foreground">Select two different versions to compare.</p>
 		{:else if totalFilteredCount === 0}
-			<p class="text-muted-foreground text-sm">No differences found.</p>
+			<p class="text-sm text-muted-foreground">No differences found.</p>
 		{:else}
-			<p class="text-muted-foreground mb-3 text-sm">
+			<p class="mb-3 text-sm text-muted-foreground">
 				Showing {diffs.length.toLocaleString()} of {totalFilteredCount.toLocaleString()}
 				changes
 				{#if totalFilteredCount !== data.totalDiffCount}
@@ -386,7 +383,7 @@
 								{diff.entityType}.{diff.entityKey}
 							</a>
 							{#if diff.displayName}
-								<span class="text-muted-foreground text-sm">({diff.displayName})</span>
+								<span class="text-sm text-muted-foreground">({diff.displayName})</span>
 							{/if}
 							<Button variant="outline" size="sm" class="ml-auto" href={explorerUrl}>
 								View entity
