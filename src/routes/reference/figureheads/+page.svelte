@@ -29,4 +29,6 @@
 	{getImage}
 	imageAlt="Figurehead."
 	imageClass="min-w-[175px]"
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />

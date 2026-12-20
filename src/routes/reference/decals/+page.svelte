@@ -41,4 +41,6 @@
 	imageAlt="Decal."
 	imageClass="h-[128px] w-[128px]"
 	formatDescription={true}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />

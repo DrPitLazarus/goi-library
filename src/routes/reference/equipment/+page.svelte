@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
@@ -35,6 +36,25 @@
 		return (assets[`/src/lib/assets/items/equipment/skill${filename}.png`] as { default: string })
 			?.default;
 	}
+
+	function buildExplorerUrl(activationId: number): string {
+		const params = new URLSearchParams({
+			type: 'SkillConfig',
+			key: String(activationId),
+		});
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		if (selectedVersionId !== null && selectedVersionId !== latestVersionId) {
+			params.set('v', String(selectedVersionId));
+		}
+		return `/server-config/explorer?${params.toString()}`;
+	}
+
+	function formatParamValue(raw: string): string {
+		const trimmed = raw.trim();
+		const num = Number(trimmed);
+		return trimmed !== '' && Number.isFinite(num) ? num.toFixed(2) : raw;
+	}
 </script>
 
 <h1>{page.data.title}</h1>
@@ -53,12 +73,13 @@
 
 {#snippet equipmentSection(heading: string, items: typeof equipment)}
 	<h2>{heading}</h2>
-	<table>
+	<table class="w-full">
 		{#each items as item}
 			<tbody>
 				<tr>
-					<td>
+					<td class="w-36 align-top">
 						<img
+							class="equipment-icon"
 							src={getImage(item.id.toString())}
 							alt="Equipment."
 							height="256"
@@ -66,16 +87,83 @@
 							loading="lazy"
 						/>
 					</td>
-					<td>
-						<h3 class="mt-0">
-							{item.nameTextEn}
+					<td class="align-top">
+						<div class="flex flex-wrap items-center gap-2">
+							<h3 class="my-0!">{item.nameTextEn}</h3>
 							{#if item.changeType === 'added'}
-								<Badge class="ml-2">Added</Badge>
+								<Badge>Added</Badge>
 							{:else if item.changeType === 'modified'}
-								<Badge variant="secondary" class="ml-2">Modified</Badge>
+								<Badge variant="secondary">Modified</Badge>
 							{/if}
-						</h3>
+							<Button variant="outline" size="sm" class="ml-auto" href={buildExplorerUrl(item.id)}>
+								View Entity
+							</Button>
+						</div>
 						<p>{item.descriptionTextEn}</p>
+						{#if item.effects.length > 0}
+							<table class="mt-2 inline-table text-sm">
+								<thead>
+									<tr>
+										<th class="border-b border-goiyellow-header text-left">Effect</th>
+										<th class="border-b border-goiyellow-header text-left">Duration</th>
+										<th class="border-b border-goiyellow-header text-left">Strength</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each item.effects as effect}
+										<tr>
+											<td>{effect.type}</td>
+											<td class="text-right">{effect.duration}</td>
+											<td class="text-right">{effect.strength.toFixed(2)}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						{/if}
+						{#if item.specialAbility}
+							<div class="mt-2 flex flex-wrap items-start gap-4">
+								<table class="inline-table text-sm">
+									<thead>
+										<tr>
+											<th class="border-b border-goiyellow-header text-left">Special Ability</th>
+											<th class="border-b border-goiyellow-header text-left">Value</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td>Duration</td>
+											<td class="text-right">{item.specialAbility.duration}</td>
+										</tr>
+										<tr>
+											<td>Cooldown Time</td>
+											<td class="text-right">{item.specialAbility.cooldownTime}</td>
+										</tr>
+										<tr>
+											<td>Shipwide Display</td>
+											<td>{item.specialAbility.shipwideDisplay}</td>
+										</tr>
+									</tbody>
+								</table>
+								{#if item.specialAbility.params.length > 0}
+									<table class="inline-table text-sm">
+										<thead>
+											<tr>
+												<th class="border-b border-goiyellow-header text-left">Param</th>
+												<th class="border-b border-goiyellow-header text-left">Value</th>
+											</tr>
+										</thead>
+										<tbody>
+											{#each item.specialAbility.params as param}
+												<tr>
+													<td>{param.key}</td>
+													<td class="text-right">{formatParamValue(param.value)}</td>
+												</tr>
+											{/each}
+										</tbody>
+									</table>
+								{/if}
+							</div>
+						{/if}
 					</td>
 				</tr>
 			</tbody>
@@ -91,10 +179,8 @@
 {@render equipmentSection('Engineer Specials (PvE)', specialEngineer)}
 
 <style>
-	table {
-		& img {
-			min-width: 128px;
-			width: 128px;
-		}
+	img.equipment-icon {
+		min-width: 128px;
+		width: 128px;
 	}
 </style>

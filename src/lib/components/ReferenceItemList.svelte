@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import SafeFormattedText from '#lib/components/SafeFormattedText.svelte';
 
 	interface ReferenceItem {
@@ -17,6 +18,9 @@
 		imageAlt: string;
 		imageClass?: string;
 		formatDescription?: boolean;
+		entityType?: string;
+		selectedVersionId?: number | null;
+		latestVersionId?: number | null;
 	}
 
 	let {
@@ -25,14 +29,28 @@
 		imageAlt,
 		imageClass = 'h-[175px] w-[175px]',
 		formatDescription = false,
+		entityType = 'Item',
+		selectedVersionId = null,
+		latestVersionId = null,
 	}: Props = $props();
+
+	function buildExplorerUrl(entityKey: string | number): string {
+		const params = new URLSearchParams({
+			type: entityType,
+			key: String(entityKey),
+		});
+		if (selectedVersionId !== null && selectedVersionId !== latestVersionId) {
+			params.set('v', String(selectedVersionId));
+		}
+		return `/server-config/explorer?${params.toString()}`;
+	}
 </script>
 
-<table>
+<table class="w-full">
 	{#each items as item}
 		<tbody>
 			<tr>
-				<td>
+				<td class="align-top">
 					<img
 						src={getImage(item.id.toString())}
 						alt={imageAlt}
@@ -42,15 +60,18 @@
 						class={imageClass}
 					/>
 				</td>
-				<td>
-					<h3 class="mt-0">
-						{item.displayName ?? item.name}
+				<td class="w-full align-top">
+					<div class="flex flex-wrap items-center gap-2">
+						<h3 class="my-0!">{item.displayName ?? item.name}</h3>
 						{#if item.changeType === 'added'}
-							<Badge class="ml-2">Added</Badge>
+							<Badge>Added</Badge>
 						{:else if item.changeType === 'modified'}
-							<Badge variant="secondary" class="ml-2">Modified</Badge>
+							<Badge variant="secondary">Modified</Badge>
 						{/if}
-					</h3>
+						<Button variant="outline" size="sm" class="ml-auto" href={buildExplorerUrl(item.id)}>
+							View Entity
+						</Button>
+					</div>
 					<p>
 						{#if formatDescription}
 							<SafeFormattedText text={item.descriptionTextEn} />

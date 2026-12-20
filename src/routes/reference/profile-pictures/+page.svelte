@@ -35,4 +35,6 @@
 	imageAlt="Profile avatar."
 	imageClass="h-[175px] w-[175px]"
 	formatDescription={true}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />

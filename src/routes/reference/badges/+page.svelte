@@ -35,4 +35,11 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-<ReferenceItemList {items} {getImage} imageAlt="Badge." imageClass="h-[175px] w-[175px]" />
+<ReferenceItemList
+	{items}
+	{getImage}
+	imageAlt="Badge."
+	imageClass="h-[175px] w-[175px]"
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>
