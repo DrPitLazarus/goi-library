@@ -6,6 +6,7 @@
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import VersionChangeSummary from '#lib/components/VersionChangeSummary.svelte';
 	import ShipGunArcDiagram, { GUN_DIAGRAM_COLORS } from '#lib/components/ShipGunArcDiagram.svelte';
 
 	let { data } = $props();
@@ -66,13 +67,6 @@
 	let addedCount = $derived(data.ships.filter((s) => s.changeType === 'added').length);
 	let modifiedCount = $derived(data.ships.filter((s) => s.changeType === 'modified').length);
 	let removedCount = $derived(data.removedShips.length);
-	let changeSummaryParts = $derived(
-		[
-			addedCount > 0 ? `${addedCount} added` : null,
-			modifiedCount > 0 ? `${modifiedCount} modified` : null,
-			removedCount > 0 ? `${removedCount} removed` : null,
-		].filter((part): part is string => part !== null),
-	);
 
 	let filteredShips = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -162,14 +156,14 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-{#if data.serverConfig.selectedVersion}
-	<p class="mb-3 text-sm text-muted-foreground">
-		{data.ships.length.toLocaleString()} items
-		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
-			— {changeSummaryParts.join(', ')} in this version
-		{/if}
-	</p>
-{/if}
+<VersionChangeSummary
+	show={Boolean(data.serverConfig.selectedVersion)}
+	totalCount={data.ships.length}
+	{addedCount}
+	{modifiedCount}
+	{removedCount}
+	isInitialVersion={data.serverConfig.isInitialVersion}
+/>
 
 <div class="my-4 flex flex-wrap items-center gap-2">
 	<Button
@@ -575,8 +569,6 @@
 {/if}
 
 <style>
-	@reference 'tailwindcss';
-
 	table {
 		& thead th {
 			text-align: left;

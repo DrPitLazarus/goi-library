@@ -24,7 +24,10 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const rawJson = parsed.data;
 	if (!isRecord(rawJson) || !isRecord(rawJson.data)) {
-		return Response.json({ success: false, message: 'Invalid world map payload.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Invalid world map payload.' },
+			{ status: 400 },
+		);
 	}
 
 	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
@@ -45,12 +48,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 		for (const faction of data.factions) {
 			if (!isRecord(faction) || !isSafeInt(faction.FactionId)) {
-				return Response.json({ success: false, message: 'Invalid faction entry.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid faction entry.' },
+					{ status: 400 },
+				);
 			}
 			const factionId = faction.FactionId;
 			const recentContests = faction.RecentContests ?? [];
 			if (!Array.isArray(recentContests)) {
-				return Response.json({ success: false, message: 'Invalid RecentContests array.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid RecentContests array.' },
+					{ status: 400 },
+				);
 			}
 			for (const contest of recentContests) {
 				if (
@@ -59,11 +68,17 @@ export const POST: RequestHandler = async ({ request }) => {
 					!isSafeInt(contest.LocationId) ||
 					!isNonEmptyString(contest.Type)
 				) {
-					return Response.json({ success: false, message: 'Invalid contest entry.' }, { status: 400 });
+					return Response.json(
+						{ success: false, message: 'Invalid contest entry.' },
+						{ status: 400 },
+					);
 				}
 				const contestTime = parseValidDate(contest.Time);
 				if (!contestTime) {
-					return Response.json({ success: false, message: 'Invalid contest timestamp.' }, { status: 400 });
+					return Response.json(
+						{ success: false, message: 'Invalid contest timestamp.' },
+						{ status: 400 },
+					);
 				}
 				rawContests.push({
 					factionId,

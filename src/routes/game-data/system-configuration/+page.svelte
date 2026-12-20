@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import VersionChangeSummary from '#lib/components/VersionChangeSummary.svelte';
 	let { data } = $props();
 
 	let addedCount = $derived(
@@ -11,13 +12,6 @@
 		data.systemConfiguration.filter((row) => row.changeType === 'modified').length,
 	);
 	let removedCount = $derived(data.removedSystemConfiguration.length);
-	let changeSummaryParts = $derived(
-		[
-			addedCount > 0 ? `${addedCount} added` : null,
-			modifiedCount > 0 ? `${modifiedCount} modified` : null,
-			removedCount > 0 ? `${removedCount} removed` : null,
-		].filter((part): part is string => part !== null),
-	);
 </script>
 
 <h1>{page.data.title}</h1>
@@ -30,14 +24,14 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-{#if data.serverConfig.selectedVersion}
-	<p class="mb-3 text-sm text-muted-foreground">
-		{data.systemConfiguration.length.toLocaleString()} items
-		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
-			— {changeSummaryParts.join(', ')} in this version
-		{/if}
-	</p>
-{/if}
+<VersionChangeSummary
+	show={Boolean(data.serverConfig.selectedVersion)}
+	totalCount={data.systemConfiguration.length}
+	{addedCount}
+	{modifiedCount}
+	{removedCount}
+	isInitialVersion={data.serverConfig.isInitialVersion}
+/>
 
 {#if data.systemConfiguration.length > 0}
 	<table>
@@ -94,8 +88,6 @@
 {/if}
 
 <style>
-	@reference 'tailwindcss';
-
 	table {
 		& th {
 			text-align: left;

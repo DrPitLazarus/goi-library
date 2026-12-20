@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import assetBookCover from '#lib/assets/books/evadnes-ship-reports.webp';
-	import { ships, getToc } from '#lib/data/ships.js';
+	import { ships, getToc } from '#lib/data/ships.ts';
 	import slug from 'slug';
 	import TOC from '#lib/components/TOC.svelte';
 

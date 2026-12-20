@@ -117,11 +117,17 @@ export const GET: RequestHandler = async ({ url }) => {
 	const sidParam = url.searchParams.get('sid');
 	if (sidParam !== null) {
 		if (!/^\d+$/.test(sidParam)) {
-			return Response.json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+			return Response.json(
+				{ success: false, message: 'Invalid "sid" parameter.' },
+				{ status: 400 },
+			);
 		}
 		const submissionId = Number(sidParam);
 		if (!Number.isSafeInteger(submissionId)) {
-			return Response.json({ success: false, message: 'Invalid "sid" parameter.' }, { status: 400 });
+			return Response.json(
+				{ success: false, message: 'Invalid "sid" parameter.' },
+				{ status: 400 },
+			);
 		}
 		const results = await db
 			.select({
@@ -177,7 +183,10 @@ export const POST: RequestHandler = async ({ request }) => {
 
 			for (const territoryId of territoryIds) {
 				if (!isSafeInt(territoryId)) {
-					return Response.json({ success: false, message: 'Invalid territory ID.' }, { status: 400 });
+					return Response.json(
+						{ success: false, message: 'Invalid territory ID.' },
+						{ status: 400 },
+					);
 				}
 				transformedJson.push({
 					territoryId,
@@ -187,11 +196,17 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		}
 	} catch {
-		return Response.json({ success: false, message: 'Malformed territory dataString.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Malformed territory dataString.' },
+			{ status: 400 },
+		);
 	}
 
 	if (transformedJson.length === 0) {
-		return Response.json({ success: false, message: 'No territory states found.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'No territory states found.' },
+			{ status: 400 },
+		);
 	}
 
 	transformedJson.sort((a, b) => a.factionId - b.factionId || a.territoryId - b.territoryId);

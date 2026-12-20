@@ -22,7 +22,10 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const body = parsed.data;
 	if (!isRecord(body) || !Array.isArray(body.factions)) {
-		return Response.json({ success: false, message: 'Error. Missing expected keys.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Error. Missing expected keys.' },
+			{ status: 400 },
+		);
 	}
 
 	const submitterId = parseOptionalInt(body.submitterId);
@@ -40,7 +43,10 @@ export const POST: RequestHandler = async ({ request }) => {
 			!isSafeInt(faction.FactionId) ||
 			!Array.isArray(faction.PastLeaders)
 		) {
-			return Response.json({ success: false, message: 'Invalid faction leader entry.' }, { status: 400 });
+			return Response.json(
+				{ success: false, message: 'Invalid faction leader entry.' },
+				{ status: 400 },
+			);
 		}
 		for (const leader of faction.PastLeaders) {
 			if (
@@ -63,7 +69,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	if (transformedRawJson.length === 0) {
-		return Response.json({ success: false, message: 'No faction leaders provided.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'No faction leaders provided.' },
+			{ status: 400 },
+		);
 	}
 
 	const result = await db.transaction(async (tx) => {

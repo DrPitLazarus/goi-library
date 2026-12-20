@@ -499,8 +499,6 @@
 </div>
 
 <style>
-	@reference 'tailwindcss';
-
 	table {
 		& thead th {
 			text-align: left;

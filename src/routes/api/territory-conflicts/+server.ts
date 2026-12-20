@@ -77,7 +77,10 @@ export const POST: RequestHandler = async ({ request }) => {
 				!isSafeInt(side.Wall) ||
 				!isSafeInt(side.LeaderVoteLevel)
 			) {
-				return Response.json({ success: false, message: 'Invalid conflict side entry.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid conflict side entry.' },
+					{ status: 400 },
+				);
 			}
 
 			transformedConflicts.push({
@@ -94,14 +97,20 @@ export const POST: RequestHandler = async ({ request }) => {
 			const rawModifiers =
 				side.Modifiers === undefined || side.Modifiers === null ? [] : side.Modifiers;
 			if (!Array.isArray(rawModifiers)) {
-				return Response.json({ success: false, message: 'Invalid conflict modifiers.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid conflict modifiers.' },
+					{ status: 400 },
+				);
 			}
 
 			if (rawModifiers.length > 0) {
 				const parsedModifiers: ConflictModifierInput[] = [];
 				for (const mod of rawModifiers) {
 					if (!isRecord(mod) || !isNonEmptyString(mod.Modifier) || !isFiniteNumber(mod.Amount)) {
-						return Response.json({ success: false, message: 'Invalid modifier entry.' }, { status: 400 });
+						return Response.json(
+							{ success: false, message: 'Invalid modifier entry.' },
+							{ status: 400 },
+						);
 					}
 					const additionalInfo =
 						mod.AdditionalInfo === null || mod.AdditionalInfo === undefined

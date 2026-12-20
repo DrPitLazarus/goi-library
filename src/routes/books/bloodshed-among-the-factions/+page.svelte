@@ -1336,7 +1336,6 @@
 </article>
 
 <style>
-	@reference 'tailwindcss';
 	.alliance {
 		font-weight: bold;
 	}

@@ -98,12 +98,10 @@
 </div>
 
 <style>
-	@reference "#lib/../app.css";
-
 	div p {
-		@apply m-0;
+		margin: 0;
 	}
 	div tr td:first-child {
-		@apply pl-0!;
+		padding-left: 0 !important;
 	}
 </style>

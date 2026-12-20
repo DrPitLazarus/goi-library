@@ -1,0 +1,7 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"ignorePatterns": ["build/**", ".svelte-kit/**", "drizzle/**", "node_modules/**"],
+	"rules": {
+		"no-unused-vars": "warn"
+	}
+}

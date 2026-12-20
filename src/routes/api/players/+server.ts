@@ -44,13 +44,19 @@ export const POST: RequestHandler = async ({ request }) => {
 		newJson.Achievements === undefined ||
 		newJson.Appearance === undefined
 	) {
-		return Response.json({ success: false, message: 'Missing or invalid player fields.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Missing or invalid player fields.' },
+			{ status: 400 },
+		);
 	}
 
 	const lastOnline = parseValidDate(newJson.LastOnline);
 	const joinDate = parseValidDate(newJson.JoinDate);
 	if (!lastOnline || !joinDate) {
-		return Response.json({ success: false, message: 'Invalid LastOnline or JoinDate.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Invalid LastOnline or JoinDate.' },
+			{ status: 400 },
+		);
 	}
 
 	const mappedJson = {

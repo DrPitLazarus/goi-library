@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import VersionChangeSummary from '#lib/components/VersionChangeSummary.svelte';
 	let { data } = $props();
 
 	let addedCount = $derived(
@@ -11,13 +12,6 @@
 		data.difficultyLevels.filter((row) => row.changeType === 'modified').length,
 	);
 	let removedCount = $derived(data.removedDifficultyLevels.length);
-	let changeSummaryParts = $derived(
-		[
-			addedCount > 0 ? `${addedCount} added` : null,
-			modifiedCount > 0 ? `${modifiedCount} modified` : null,
-			removedCount > 0 ? `${removedCount} removed` : null,
-		].filter((part): part is string => part !== null),
-	);
 </script>
 
 <h1>{page.data.title}</h1>
@@ -30,14 +24,14 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-{#if data.serverConfig.selectedVersion}
-	<p class="mb-3 text-sm text-muted-foreground">
-		{data.difficultyLevels.length.toLocaleString()} items
-		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
-			— {changeSummaryParts.join(', ')} in this version
-		{/if}
-	</p>
-{/if}
+<VersionChangeSummary
+	show={Boolean(data.serverConfig.selectedVersion)}
+	totalCount={data.difficultyLevels.length}
+	{addedCount}
+	{modifiedCount}
+	{removedCount}
+	isInitialVersion={data.serverConfig.isInitialVersion}
+/>
 
 {#if data.difficultyLevels.length > 0}
 	{#each data.difficultyLevels as level}
@@ -104,7 +98,6 @@
 {/if}
 
 <style>
-	@reference 'tailwindcss';
 	table {
 		& thead th {
 			text-align: left;

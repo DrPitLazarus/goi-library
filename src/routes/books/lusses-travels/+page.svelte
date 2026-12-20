@@ -1,6 +1,6 @@
 <script lang="ts">
 	import assetBookCover from '#lib/assets/books/lusses-travels.webp';
-	import { maps, getToc } from '#lib/data/maps.js';
+	import { maps, getToc } from '#lib/data/maps.ts';
 	import slug from 'slug';
 	import TOC from '#lib/components/TOC.svelte';
 	import { page } from '$app/state';

@@ -1,40 +1,86 @@
 import slug from 'slug';
 
-class Gun {
-	/**
-	 * Create a gun.
-	 * @param {Object} gunObj
-	 * @param {string} gunObj.name
-	 * @param {string} gunObj.type - Light or Heavy gun.
-	 * @param {string} gunObj.itemIdPath
-	 * @param {string} gunObj.description
-	 * @param {string[]} gunObj.effectiveVs
-	 * @param {string} gunObj.primaryDamageType
-	 * @param {number} gunObj.primaryDamageValue
-	 * @param {string} [gunObj.secondaryDamageType]
-	 * @param {number} [gunObj.secondaryDamageValue]
-	 * @param {number} gunObj.rateOfFire - Number of shots per second. Time between shots = 1/rateOfFire.
-	 * @param {number} gunObj.reloadTime - Time in seconds to reload the gun.
-	 * @param {number} gunObj.magazineSize
-	 * @param {number} gunObj.projectileSpeed - In m/s.
-	 * @param {number} gunObj.range - In meters.
-	 * @param {number[]} gunObj.angles - Angles of gun movement in degrees. Left, Right, Up, Down.
-	 * @param {Object} [gunObj.opt] - Optional properties.
-	 * @param {number} [gunObj.opt.additionalShellDrop] - In m/s^2.
-	 * @param {number} [gunObj.opt.fireChance] - Fire Ignition percent chance.
-	 * @param {number[]} [gunObj.opt.fireChanceStacks] - Fire Ignition stacks. Array for range.
-	 * @param {number[]} [gunObj.opt.aoeRadius] - In meters. Array for range.
-	 * @param {number} [gunObj.opt.buckshots]
-	 * @param {number} [gunObj.opt.pullStrength] - In kN*s.
-	 * @param {number} [gunObj.opt.pullDuration] - In seconds.
-	 * @param {number} [gunObj.opt.flareIllumination] - In lx (lux).
-	 * @param {number} [gunObj.opt.flareDuration] - In seconds.
-	 * @param {number} [gunObj.opt.mineImpulse] - In kN*s.
-	 * @param {number} [gunObj.opt.knockback] - In kN*s.
-	 */
-	constructor(gunObj) {
+export interface GunOptions {
+	/** In m/s^2. */
+	additionalShellDrop?: number;
+	/** Fire Ignition percent chance. */
+	fireChance?: number;
+	/** Fire Ignition stacks. Array for range. */
+	fireChanceStacks?: number[];
+	/** In meters. Array for range. */
+	aoeRadius?: number[];
+	buckshots?: number;
+	/** In kN*s. */
+	pullStrength?: number;
+	/** In seconds. */
+	pullDuration?: number;
+	/** In lx (lux). */
+	flareIllumination?: number;
+	/** In seconds. */
+	flareDuration?: number;
+	/** In kN*s. */
+	mineImpulse?: number;
+	/** In kN*s. */
+	knockback?: number;
+}
+
+export interface GunInput {
+	name: string;
+	/** Light or Heavy gun. */
+	type: 'Light' | 'Heavy';
+	itemIdPath: string;
+	description: string;
+	effectiveVs: string[];
+	primaryDamageType: string;
+	primaryDamageValue: number;
+	secondaryDamageType?: string;
+	secondaryDamageValue?: number;
+	/** Number of shots per second. Time between shots = 1/rateOfFire. */
+	rateOfFire: number;
+	/** Time in seconds to reload the gun. */
+	reloadTime: number;
+	magazineSize: number;
+	/** In m/s. */
+	projectileSpeed: number;
+	/** In meters. */
+	range: number;
+	/** Angles of gun movement in degrees. Left, Right, Up, Down. */
+	angles: [number, number, number, number];
+	opt?: GunOptions;
+}
+
+export interface TocEntry {
+	name: string;
+	link: string;
+}
+
+export class Gun {
+	name: string;
+	/** Light or Heavy gun. */
+	type: 'Light' | 'Heavy';
+	itemIdPath: string;
+	description: string;
+	effectiveVs: string[];
+	primaryDamageType: string;
+	primaryDamageValue: number;
+	secondaryDamageType?: string;
+	secondaryDamageValue?: number;
+	/** Number of shots per second. Time between shots = 1/rateOfFire. */
+	rateOfFire: number;
+	/** Time in seconds to reload the gun. */
+	reloadTime: number;
+	magazineSize: number;
+	/** In m/s. */
+	projectileSpeed: number;
+	/** In meters. */
+	range: number;
+	/** Angles of gun movement in degrees. Left, Right, Up, Down. */
+	angles: [number, number, number, number];
+	/** Optional properties. */
+	opt: GunOptions;
+
+	constructor(gunObj: GunInput) {
 		this.name = gunObj.name;
-		/** @prop Light or Heavy gun. */
 		this.type = gunObj.type;
 		this.itemIdPath = gunObj.itemIdPath;
 		this.description = gunObj.description;
@@ -43,42 +89,46 @@ class Gun {
 		this.primaryDamageValue = gunObj.primaryDamageValue;
 		this.secondaryDamageType = gunObj.secondaryDamageType;
 		this.secondaryDamageValue = gunObj.secondaryDamageValue;
-		/** @prop Number of shots per second. Time between shots = 1/rateOfFire. */
 		this.rateOfFire = gunObj.rateOfFire;
-		/** @prop Time in seconds to reload the gun. */
 		this.reloadTime = gunObj.reloadTime;
 		this.magazineSize = gunObj.magazineSize;
-		/** @prop In m/s. */
 		this.projectileSpeed = gunObj.projectileSpeed;
-		/** @prop In meters. */
 		this.range = gunObj.range;
-		/** @prop Angles of gun movement in degrees. Left, Right, Up, Down. */
 		this.angles = gunObj.angles;
-		/** @prop Optional properties. */
-		this.opt = gunObj.opt || {};
-		// Looks like this to only add the property if there's a value
-		/** @prop In m/s^2. */
-		gunObj.opt?.additionalShellDrop &&
-			(this.opt.additionalShellDrop = gunObj.opt?.additionalShellDrop);
-		/** @prop Fire Ignition percent chance. */
-		gunObj.opt?.fireChance && (this.opt.fireChance = gunObj.opt?.fireChance);
-		/** @prop Fire Ignition stacks. Array for range. */
-		gunObj.opt?.fireChanceStacks && (this.opt.fireChanceStacks = gunObj.opt?.fireChanceStacks);
-		/** @prop In meters. Array for range. */
-		gunObj.opt?.aoeRadius && (this.opt.aoeRadius = gunObj.opt?.aoeRadius);
-		gunObj.opt?.buckshots && (this.opt.buckshots = gunObj.opt?.buckshots);
-		/** @prop In kN*s. */
-		gunObj.opt?.pullStrength && (this.opt.pullStrength = gunObj.opt?.pullStrength);
-		/** @prop In seconds. */
-		gunObj.opt?.pullDuration && (this.opt.pullDuration = gunObj.opt?.pullDuration);
-		/** @prop In lx (lux). */
-		gunObj.opt?.flareIllumination && (this.opt.flareIllumination = gunObj.opt?.flareIllumination);
-		/** @prop In seconds. */
-		gunObj.opt?.flareDuration && (this.opt.flareDuration = gunObj.opt?.flareDuration);
-		/** @prop In kN*s. */
-		gunObj.opt?.mineImpulse && (this.opt.mineImpulse = gunObj.opt?.mineImpulse);
-		/** @prop In kN*s. */
-		gunObj.opt?.knockback && (this.opt.knockback = gunObj.opt?.knockback);
+		this.opt = {};
+		if (gunObj.opt?.additionalShellDrop) {
+			this.opt.additionalShellDrop = gunObj.opt.additionalShellDrop;
+		}
+		if (gunObj.opt?.fireChance) {
+			this.opt.fireChance = gunObj.opt.fireChance;
+		}
+		if (gunObj.opt?.fireChanceStacks) {
+			this.opt.fireChanceStacks = gunObj.opt.fireChanceStacks;
+		}
+		if (gunObj.opt?.aoeRadius) {
+			this.opt.aoeRadius = gunObj.opt.aoeRadius;
+		}
+		if (gunObj.opt?.buckshots) {
+			this.opt.buckshots = gunObj.opt.buckshots;
+		}
+		if (gunObj.opt?.pullStrength) {
+			this.opt.pullStrength = gunObj.opt.pullStrength;
+		}
+		if (gunObj.opt?.pullDuration) {
+			this.opt.pullDuration = gunObj.opt.pullDuration;
+		}
+		if (gunObj.opt?.flareIllumination) {
+			this.opt.flareIllumination = gunObj.opt.flareIllumination;
+		}
+		if (gunObj.opt?.flareDuration) {
+			this.opt.flareDuration = gunObj.opt.flareDuration;
+		}
+		if (gunObj.opt?.mineImpulse) {
+			this.opt.mineImpulse = gunObj.opt.mineImpulse;
+		}
+		if (gunObj.opt?.knockback) {
+			this.opt.knockback = gunObj.opt.knockback;
+		}
 	}
 }
 
@@ -88,7 +138,7 @@ export const COMPONENTS = {
 	ENGINES: 'Engines',
 	GUNS: 'Guns',
 	HULL: 'Hull',
-};
+} as const;
 
 export const DAMAGE_TYPES = {
 	EXPLOSIVE: 'Explosive',
@@ -97,13 +147,9 @@ export const DAMAGE_TYPES = {
 	IMPACT: 'Impact',
 	PIERCING: 'Piercing',
 	SHATTER: 'Shatter',
-};
+} as const;
 
-/**
- * @param {number} range - Range in meters.
- * @returns {string} Range category text. "Short Range"
- * */
-export function getRangeCategory(range) {
+export function getRangeCategory(range: number): string {
 	if (range < 200) return 'Close Range';
 	if (range < 500) return 'Short Range';
 	if (range < 800) return 'Medium Range';
@@ -111,10 +157,7 @@ export function getRangeCategory(range) {
 	return 'Very Long Range';
 }
 
-/**
- *  @param {string} type - Light or Heavy gun.
- */
-export function getToc(type) {
+export function getToc(type: 'Light' | 'Heavy'): TocEntry[] {
 	return guns
 		.filter((gun) => gun.type === type)
 		.map((gun) => {
@@ -125,7 +168,7 @@ export function getToc(type) {
 		});
 }
 
-export const guns = [
+export const guns: Gun[] = [
 	new Gun({
 		name: 'Artemis Light Rocket Launcher',
 		type: 'Light',

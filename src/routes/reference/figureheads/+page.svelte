@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import ReferenceItemList from '#lib/components/ReferenceItemList.svelte';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
@@ -24,37 +24,9 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-<table>
-	{#each figureheads as figurehead}
-		<tbody>
-			<tr>
-				<td>
-					<img
-						src={getImage(figurehead.id.toString())}
-						alt="Figurehead."
-						height="256"
-						width="256"
-						loading="lazy"
-					/>
-				</td>
-				<td>
-					<h3 class="mt-0">
-						{figurehead.name}
-						{#if figurehead.changeType === 'added'}
-							<Badge class="ml-2">Added</Badge>
-						{:else if figurehead.changeType === 'modified'}
-							<Badge variant="secondary" class="ml-2">Modified</Badge>
-						{/if}
-					</h3>
-					<p>{figurehead.descriptionTextEn}</p>
-				</td>
-			</tr>
-		</tbody>
-	{/each}
-</table>
-
-<style>
-	table img {
-		min-width: 175px;
-	}
-</style>
+<ReferenceItemList
+	items={figureheads}
+	{getImage}
+	imageAlt="Figurehead."
+	imageClass="min-w-[175px]"
+/>
