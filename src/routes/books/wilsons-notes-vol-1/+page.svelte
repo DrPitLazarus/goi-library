@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import assetBookCover from '#lib/assets/books/wilsons-notes-vol-1.webp';
-	import { guns, getToc, getRangeCategory } from '#lib/data/guns.js';
+	import { guns, getToc, getRangeCategory } from '#lib/data/guns.ts';
 	import slug from 'slug';
 	import TOC from '#lib/components/TOC.svelte';
 
@@ -169,7 +169,6 @@
 {/each}
 
 <style>
-	@reference "tailwindcss";
 	img {
 		width: 100%;
 		max-width: 700px;

@@ -315,19 +315,17 @@
 </Card.Root>
 
 <style>
-	@reference '#lib/../app.css';
-
 	.event-entry {
-		@apply mt-2;
+		margin-top: 0.5rem;
 
 		h3,
 		p {
-			@apply my-0!;
+			margin-block: 0 !important;
 		}
 	}
 
 	.grid p,
 	.grid h2 {
-		@apply my-0;
+		margin-block: 0;
 	}
 </style>

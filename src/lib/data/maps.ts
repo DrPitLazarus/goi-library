@@ -1,6 +1,27 @@
 import slug from 'slug';
 
-export const maps = [
+export interface MapEntry {
+	mapTitle: string;
+	mapImage: string;
+	gamemode: string;
+	ships: string;
+	difficulty: string;
+	text: string;
+}
+
+export interface MapArea {
+	areaTitle: string;
+	text: string[];
+	maps: MapEntry[];
+}
+
+export interface MapTocEntry {
+	name: string;
+	link: string;
+	children: Array<{ name: string; link: string }>;
+}
+
+export const maps: MapArea[] = [
 	{
 		areaTitle: 'Arashi Desert',
 		text: [
@@ -682,8 +703,8 @@ export const maps = [
 	},
 ];
 
-export function getToc() {
-	let processed = maps.map((areaObj) => {
+export function getToc(): MapTocEntry[] {
+	const processed = maps.map((areaObj) => {
 		return {
 			name: areaObj.areaTitle,
 			link: `#${slug(areaObj.areaTitle)}`,

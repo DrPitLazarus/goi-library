@@ -65,6 +65,7 @@ try {
 	fs.copyFileSync(dockerfilePath, path.join(tempDir, 'Dockerfile'));
 
 	run('git', ['init', '-b', DEPLOY_BRANCH], { cwd: tempDir });
+	run('git', ['config', 'core.autocrlf', 'false'], { cwd: tempDir });
 	if (gitUserName) run('git', ['config', 'user.name', gitUserName], { cwd: tempDir });
 	if (gitUserEmail) run('git', ['config', 'user.email', gitUserEmail], { cwd: tempDir });
 

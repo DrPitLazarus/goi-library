@@ -54,13 +54,22 @@ export const POST: RequestHandler = async ({ request }) => {
 			'code' in err &&
 			(err as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE'
 		) {
-			return Response.json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
+			return Response.json(
+				{ success: false, message: 'Decompressed payload too large.' },
+				{ status: 413 },
+			);
 		}
-		return Response.json({ success: false, message: 'Failed to decompress gzip payload.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Failed to decompress gzip payload.' },
+			{ status: 400 },
+		);
 	}
 
 	if (jsonBuffer.length > MAX_DECOMPRESSED_BYTES) {
-		return Response.json({ success: false, message: 'Decompressed payload too large.' }, { status: 413 });
+		return Response.json(
+			{ success: false, message: 'Decompressed payload too large.' },
+			{ status: 413 },
+		);
 	}
 
 	const computedRawHash = sha256Hex(jsonBuffer);
@@ -120,7 +129,10 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (seenAtRaw) {
 		const parsedDate = new Date(seenAtRaw);
 		if (Number.isNaN(parsedDate.getTime())) {
-			return Response.json({ success: false, message: 'Invalid seenAt timestamp.' }, { status: 400 });
+			return Response.json(
+				{ success: false, message: 'Invalid seenAt timestamp.' },
+				{ status: 400 },
+			);
 		}
 		seenAt = parsedDate;
 	}

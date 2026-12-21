@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
@@ -10,6 +11,19 @@
 	let pilotTitles = $derived(titlesClass.filter((item) => item.class === 'Pilot'));
 	let gunnerTitles = $derived(titlesClass.filter((item) => item.class === 'Gunner'));
 	let engineerTitles = $derived(titlesClass.filter((item) => item.class === 'Engineer'));
+
+	function buildExplorerUrl(entityType: string, entityKey: string | number): string {
+		const params = new URLSearchParams({
+			type: entityType,
+			key: String(entityKey),
+		});
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		if (selectedVersionId !== null && selectedVersionId !== latestVersionId) {
+			params.set('v', String(selectedVersionId));
+		}
+		return `/server-config/explorer?${params.toString()}`;
+	}
 </script>
 
 <h1>{page.data.title}</h1>
@@ -29,7 +43,12 @@
 <p>These are earned by leveling specific classes. Each class has 15 titles.</p>
 
 {#snippet classTitleTable(heading: string, rows: typeof titlesClass)}
-	<h3>{heading}</h3>
+	<div class="mt-4 mb-2 flex flex-wrap items-center gap-2">
+		<h3 class="my-0!">{heading}</h3>
+		<Button variant="outline" size="sm" href={buildExplorerUrl('AvatarClassSetting', heading)}>
+			View Entity
+		</Button>
+	</div>
 	<table>
 		{#each rows as item}
 			<tbody>
@@ -49,7 +68,7 @@
 
 <h2>Achievement Titles</h2>
 
-<table>
+<table class="w-full">
 	{#each titles as item}
 		<tbody>
 			<tr>
@@ -61,11 +80,16 @@
 						<Badge variant="secondary" class="ml-2">Modified</Badge>
 					{/if}
 				</th>
-				{#if item.titleTextEn !== item.name && item.name.length}
-					<td>
+				<td>
+					{#if item.titleTextEn !== item.name && item.name.length}
 						<span>{item.name}</span>
-					</td>
-				{/if}
+					{/if}
+				</td>
+				<td class="text-right whitespace-nowrap">
+					<Button variant="outline" size="sm" href={buildExplorerUrl('Item', item.id)}>
+						View Entity
+					</Button>
+				</td>
 			</tr>
 		</tbody>
 	{/each}

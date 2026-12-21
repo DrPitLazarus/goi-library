@@ -10,8 +10,8 @@ import {
 	parseValidDate,
 } from '#lib/server/api-security.ts';
 import { schema } from '#lib/server/db/schema.ts';
+import { buildWorldEventProgressHistory } from '#lib/server/world-event-progress.ts';
 import { desc, inArray, sql } from 'drizzle-orm';
-import isEqual from 'lodash/isEqual';
 
 export const GET: RequestHandler = async () => {
 	const result = await query.getWorldEvents();
@@ -24,7 +24,10 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const rawJson = parsed.data;
 	if (!isRecord(rawJson) || !isRecord(rawJson.data)) {
-		return Response.json({ success: false, message: 'Invalid world map payload.' }, { status: 400 });
+		return Response.json(
+			{ success: false, message: 'Invalid world map payload.' },
+			{ status: 400 },
+		);
 	}
 
 	const submitterId = parseOptionalInt(rawJson.submitterId) ?? -1;
@@ -45,12 +48,18 @@ export const POST: RequestHandler = async ({ request }) => {
 		}
 		for (const faction of data.factions) {
 			if (!isRecord(faction) || !isSafeInt(faction.FactionId)) {
-				return Response.json({ success: false, message: 'Invalid faction entry.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid faction entry.' },
+					{ status: 400 },
+				);
 			}
 			const factionId = faction.FactionId;
 			const recentContests = faction.RecentContests ?? [];
 			if (!Array.isArray(recentContests)) {
-				return Response.json({ success: false, message: 'Invalid RecentContests array.' }, { status: 400 });
+				return Response.json(
+					{ success: false, message: 'Invalid RecentContests array.' },
+					{ status: 400 },
+				);
 			}
 			for (const contest of recentContests) {
 				if (
@@ -59,11 +68,17 @@ export const POST: RequestHandler = async ({ request }) => {
 					!isSafeInt(contest.LocationId) ||
 					!isNonEmptyString(contest.Type)
 				) {
-					return Response.json({ success: false, message: 'Invalid contest entry.' }, { status: 400 });
+					return Response.json(
+						{ success: false, message: 'Invalid contest entry.' },
+						{ status: 400 },
+					);
 				}
 				const contestTime = parseValidDate(contest.Time);
 				if (!contestTime) {
-					return Response.json({ success: false, message: 'Invalid contest timestamp.' }, { status: 400 });
+					return Response.json(
+						{ success: false, message: 'Invalid contest timestamp.' },
+						{ status: 400 },
+					);
 				}
 				rawContests.push({
 					factionId,
@@ -202,22 +217,13 @@ export const POST: RequestHandler = async ({ request }) => {
 			const previousEventsMap = new Map(previousEvents.map((event) => [event.id, event]));
 
 			const transformedEvents = parsedEvents.map((event) => {
-				const progressHistory: Array<{ date: string; submitterId: number; progress: any[] }> = [];
 				const previousEvent = previousEventsMap.get(event.id);
-				if (previousEvent) {
-					if (event.progress && !isEqual(event.progress, previousEvent.progress)) {
-						progressHistory.push({
-							date: previousEvent.updatedAt?.toISOString() ?? new Date().toISOString(),
-							submitterId,
-							progress: previousEvent.progress ?? [],
-						});
-					}
-					progressHistory.push(
-						...previousEvent.progressHistory.toSorted(
-							(a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-						),
-					);
-				}
+				const progressHistory = buildWorldEventProgressHistory({
+					incomingProgress: event.progress,
+					incomingCompleteTime: event.completeTime,
+					previousEvent,
+					submitterId,
+				});
 
 				return {
 					...event,

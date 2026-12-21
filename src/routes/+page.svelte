@@ -54,4 +54,5 @@
 <h3>Tools</h3>
 <ul class="mt-2 ml-6 list-disc">
 	<li><a href="damage-calculator">Damage Calculator</a></li>
+	<li><a href="ship-builder">Ship Builder</a></li>
 </ul>

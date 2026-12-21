@@ -1,59 +1,72 @@
 import slug from 'slug';
 
-class Ship {
-	name = '';
-	difficulty = '';
-	description = '';
-	/** @property In m/s. */
-	longitudinalSpeed = 0;
-	/** @property In m/s^2. */
-	longitudinalAccel = 0;
-	/** @property In deg/s. */
-	turnSpeed = 0;
-	/** @property In deg/s^2. */
-	turnAccel = 0;
-	/** @property In tonnes. */
-	mass = 0;
-	/** @property In m/s. */
-	verticalSpeed = 0;
-	/** @property In m/s^2. */
-	verticalAccel = 0;
-	/** @property Equal to longitudinalSpeed. Squid with 47 is the highest. */
-	ratingSpeed = 0;
-	/** @property Not sure how it's calculated. Squid with 0.4 is the highest. */
-	ratingManeuverability = 0;
-	/** @property Hull HP value. Galleon with 1750 is the highest. */
-	ratingDurability = 0;
-	/** @property Armor HP value. Galleon with 820 is the highest. */
-	ratingArmor = 0;
-	/** @property Sum of weapons. Heavy weapons worth 1.25. Galleon with 7 is the highest. */
-	ratingFirepower = 0;
+export interface ShipInput {
+	name: string;
+	difficulty: string;
+	description: string;
+	/** In m/s. */
+	longitudinalSpeed: number;
+	/** In m/s^2. */
+	longitudinalAccel: number;
+	/** In deg/s. */
+	turnSpeed: number;
+	/** In deg/s^2. */
+	turnAccel: number;
+	/** In tonnes. */
+	mass: number;
+	/** In m/s. */
+	verticalSpeed: number;
+	/** In m/s^2. */
+	verticalAccel: number;
+	/** Equal to longitudinalSpeed. Squid with 47 is the highest. */
+	ratingSpeed: number;
+	/** Not sure how it's calculated. Squid with 0.4 is the highest. */
+	ratingManeuverability: number;
+	/** Hull HP value. Galleon with 1750 is the highest. */
+	ratingDurability: number;
+	/** Armor HP value. Galleon with 820 is the highest. */
+	ratingArmor: number;
+	/** Sum of weapons. Heavy weapons worth 1.25. Galleon with 7 is the highest. */
+	ratingFirepower: number;
+}
 
-	/**
-	 * Create a ship.
-	 * @param {Object} shipObj
-	 * @param {string} shipObj.name
-	 * @param {string} shipObj.difficulty
-	 * @param {string} shipObj.description
-	 * @param {Number} shipObj.longitudinalSpeed
-	 * @param {Number} shipObj.longitudinalAccel
-	 * @param {Number} shipObj.turnSpeed
-	 * @param {Number} shipObj.turnAccel
-	 * @param {Number} shipObj.mass
-	 * @param {Number} shipObj.verticalSpeed
-	 * @param {Number} shipObj.verticalAccel
-	 * @param {Number} shipObj.ratingSpeed
-	 * @param {Number} shipObj.ratingManeuverability
-	 * @param {Number} shipObj.ratingDurability
-	 * @param {Number} shipObj.ratingArmor
-	 * @param {Number} shipObj.ratingFirepower
-	 */
-	constructor(shipObj) {
-		Object.assign(this, shipObj);
+export class Ship {
+	name: string;
+	difficulty: string;
+	description: string;
+	longitudinalSpeed: number;
+	longitudinalAccel: number;
+	turnSpeed: number;
+	turnAccel: number;
+	mass: number;
+	verticalSpeed: number;
+	verticalAccel: number;
+	ratingSpeed: number;
+	ratingManeuverability: number;
+	ratingDurability: number;
+	ratingArmor: number;
+	ratingFirepower: number;
+
+	constructor(shipObj: ShipInput) {
+		this.name = shipObj.name;
+		this.difficulty = shipObj.difficulty;
+		this.description = shipObj.description;
+		this.longitudinalSpeed = shipObj.longitudinalSpeed;
+		this.longitudinalAccel = shipObj.longitudinalAccel;
+		this.turnSpeed = shipObj.turnSpeed;
+		this.turnAccel = shipObj.turnAccel;
+		this.mass = shipObj.mass;
+		this.verticalSpeed = shipObj.verticalSpeed;
+		this.verticalAccel = shipObj.verticalAccel;
+		this.ratingSpeed = shipObj.ratingSpeed;
+		this.ratingManeuverability = shipObj.ratingManeuverability;
+		this.ratingDurability = shipObj.ratingDurability;
+		this.ratingArmor = shipObj.ratingArmor;
+		this.ratingFirepower = shipObj.ratingFirepower;
 	}
 }
 
-export const ships = [
+export const ships: Ship[] = [
 	new Ship({
 		name: 'Goldfish',
 		difficulty: 'Hard',
@@ -355,7 +368,7 @@ export const ships = [
 	}),
 ];
 
-export function getToc() {
+export function getToc(): Array<{ name: string; link: string }> {
 	return ships.map((ship) => {
 		return {
 			name: ship.name,

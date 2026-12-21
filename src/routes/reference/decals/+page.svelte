@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { Badge } from '#lib/components/ui/badge/index.ts';
-	import SafeFormattedText from '#lib/components/SafeFormattedText.svelte';
+	import ReferenceItemList from '#lib/components/ReferenceItemList.svelte';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 
 	let { data } = $props();
@@ -36,38 +35,12 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-<table>
-	{#each decals as decal}
-		<tbody>
-			<tr>
-				<td>
-					<img
-						src={getImage(decal.id.toString())}
-						alt="Decal."
-						height="256"
-						width="256"
-						loading="lazy"
-					/>
-				</td>
-				<td>
-					<h3 class="mt-0">
-						{decal.name}
-						{#if decal.changeType === 'added'}
-							<Badge class="ml-2">Added</Badge>
-						{:else if decal.changeType === 'modified'}
-							<Badge variant="secondary" class="ml-2">Modified</Badge>
-						{/if}
-					</h3>
-					<p><SafeFormattedText text={decal.descriptionTextEn} /></p>
-				</td>
-			</tr>
-		</tbody>
-	{/each}
-</table>
-
-<style>
-	table img {
-		height: 128px;
-		width: 128px;
-	}
-</style>
+<ReferenceItemList
+	items={decals}
+	{getImage}
+	imageAlt="Decal."
+	imageClass="h-[128px] w-[128px]"
+	formatDescription={true}
+	selectedVersionId={data.serverConfig.selectedVersion?.id ?? null}
+	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
+/>

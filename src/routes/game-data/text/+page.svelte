@@ -4,6 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
+	import VersionChangeSummary from '#lib/components/VersionChangeSummary.svelte';
 	let { data } = $props();
 
 	let searchQuery = $state('');
@@ -27,13 +28,6 @@
 	let modifiedCount = $derived(data.text.filter((row) => row.changeType === 'modified').length);
 	let removedCount = $derived(data.removedText.length);
 	let hasChanges = $derived(!data.serverConfig.isInitialVersion && addedCount + modifiedCount > 0);
-	let changeSummaryParts = $derived(
-		[
-			addedCount > 0 ? `${addedCount} added` : null,
-			modifiedCount > 0 ? `${modifiedCount} modified` : null,
-			removedCount > 0 ? `${removedCount} removed` : null,
-		].filter((part): part is string => part !== null),
-	);
 
 	let filteredText = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -61,14 +55,14 @@
 	latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 />
 
-{#if data.serverConfig.selectedVersion}
-	<p class="mb-3 text-sm text-muted-foreground">
-		{data.text.length.toLocaleString()} items
-		{#if !data.serverConfig.isInitialVersion && changeSummaryParts.length > 0}
-			— {changeSummaryParts.join(', ')} in this version
-		{/if}
-	</p>
-{/if}
+<VersionChangeSummary
+	show={Boolean(data.serverConfig.selectedVersion)}
+	totalCount={data.text.length}
+	{addedCount}
+	{modifiedCount}
+	{removedCount}
+	isInitialVersion={data.serverConfig.isInitialVersion}
+/>
 
 {#if data.text.length > 0}
 	<div class="my-4 flex flex-wrap items-center gap-3">
@@ -168,8 +162,6 @@
 {/if}
 
 <style>
-	@reference 'tailwindcss';
-
 	table {
 		& th {
 			text-align: left;

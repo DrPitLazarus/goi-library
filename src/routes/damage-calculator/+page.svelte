@@ -28,10 +28,29 @@
 
 	let { data } = $props();
 
-	let scope = $derived<'player' | 'all'>(data.initialScope);
-	let selectedGunId = $derived<number | null>(data.initialGunId);
-	let selectedAmmoId = $derived<number | null>(data.initialAmmoId);
-	let buffEnabled = $derived<boolean>(data.initialBuff);
+	function parsePositiveIntParam(raw: string | null): number | null {
+		if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+		return Number(raw);
+	}
+
+	let urlGun = $derived.by(() => {
+		const parsed = parsePositiveIntParam(page.url.searchParams.get('gun'));
+		return parsed !== null ? (data.guns.find((g) => g.id === parsed) ?? null) : null;
+	});
+	let scope = $derived.by<'player' | 'all'>(() => {
+		const rawScope = page.url.searchParams.get('scope');
+		if (rawScope === 'all') return 'all';
+		if (rawScope === 'player') return 'player';
+		if (urlGun && !urlGun.isPlayerGun) return 'all';
+		return data.initialScope;
+	});
+	let selectedGunId = $derived<number | null>(urlGun?.id ?? data.initialGunId);
+	let selectedAmmoId = $derived.by<number | null>(() => {
+		const parsed = parsePositiveIntParam(page.url.searchParams.get('ammo'));
+		if (parsed === null) return null;
+		return data.ammoTypes.some((a) => a.activationId === parsed) ? parsed : null;
+	});
+	let buffEnabled = $derived<boolean>(page.url.searchParams.get('buff') === '1');
 	let targetDistance = $state<number>(0);
 
 	let playerGuns = $derived(data.guns.filter((g) => g.isPlayerGun));

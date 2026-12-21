@@ -130,17 +130,15 @@
 {/if}
 
 <style>
-	@reference '#lib/../app.css';
-
 	.event-entry:first-of-type {
-		@apply mt-0!;
+		margin-top: 0 !important;
 	}
 	.event-entry {
-		@apply mt-2;
+		margin-top: 0.5rem;
 
 		h3,
 		p {
-			@apply my-0!;
+			margin-block: 0 !important;
 		}
 	}
 </style>
