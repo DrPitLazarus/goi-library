@@ -262,6 +262,25 @@ export interface BuildShipBuilderOgSvgOptions {
 	icons?: OgIconDataUris;
 }
 
+const GUN_ROW_WIDTH = 672;
+const GUN_MAX_TILE = 100;
+const SHIP_IMAGE_SIZE = 180;
+
+const MODE_STYLES = {
+	pvp: {
+		label: 'PvP',
+		fill: '#743535',
+		border: '#9e4f4f',
+		glow: '#743535',
+	},
+	pve: {
+		label: 'PvE',
+		fill: '#2F617F',
+		border: '#4b8ab0',
+		glow: '#2F617F',
+	},
+} as const;
+
 export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): string {
 	const {
 		ship,
@@ -271,40 +290,51 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 		classSkillSlots = DEFAULT_CLASS_SKILL_SLOTS,
 		icons,
 	} = opts;
+	const mode = MODE_STYLES[build.mode === 'pve' ? 'pve' : 'pvp'];
 	const gunsById = new Map(guns.map((g) => [g.id, g]));
 	const equippedGuns = ship.gunSlots.map((_, idx) => {
 		const gunId = build.guns[idx] ?? null;
 		return gunId !== null ? (gunsById.get(gunId) ?? null) : null;
 	});
 
-	const titleText = truncateText(build.name.trim() || `${ship.nameEn} Build`, 28);
-	const descLines = wrapLines(build.description, 52, 2);
+	const rawTitle = build.name.trim() || `${ship.nameEn} Build`;
+	const titleText = rawTitle.length > 42 ? truncateText(rawTitle, 42) : rawTitle;
+	const titleFontSize =
+		titleText.length <= 22 ? 44 : titleText.length <= 28 ? 38 : titleText.length <= 35 ? 32 : 28;
+	const descLines = wrapLines(build.description, 66, 2);
 
-	// Header: ship icon + title + ship name + description
-	const shipBoxX = 56;
-	const shipBoxY = 50;
-	const shipBoxSize = 96;
-	const shipIconSvg = icons?.ship
-		? `<image href="${icons.ship}" x="${shipBoxX + 6}" y="${shipBoxY + 6}" width="${shipBoxSize - 12}" height="${shipBoxSize - 12}" preserveAspectRatio="xMidYMid meet" />`
-		: `<text x="${shipBoxX + shipBoxSize / 2}" y="${shipBoxY + shipBoxSize / 2 + 5}" text-anchor="middle" font-family="DejaVu Sans" font-size="13" font-weight="700" fill="#7d735c">SHIP</text>`;
+	const shipLabel = ship.nameEn.toUpperCase();
+	const shipPillW = Math.max(150, Math.min(340, shipLabel.length * 16 + 44));
 
 	const descriptionSvg = descLines
 		.map(
 			(line, i) =>
-				`<text x="168" y="${144 + i * 18}" font-family="DejaVu Sans" font-size="13" fill="#cfc3a0">${escapeXml(line)}</text>`,
+				`<text x="52" y="${172 + i * 24}" font-family="DejaVu Sans" font-size="16" fill="${i === 0 ? '#cfc3a0' : '#aba084'}">${escapeXml(line)}</text>`,
 		)
 		.join('\n\t');
 
-	// Gun Loadout: single horizontal row of gun icons + numbered colored markers
-	const gunRowX = 56;
-	const gunRowWidth = 580;
+	// Right column ship portrait (no label underneath)
+	const rightColX = 762;
+	const rightColSize = 368;
+	const rightCenterX = rightColX + rightColSize / 2;
+	const shipX = rightCenterX - SHIP_IMAGE_SIZE / 2;
+	const shipY = 34;
+	const shipIconSvg = icons?.ship
+		? `<g clip-path="url(#ship-clip)"><image href="${icons.ship}" x="${shipX}" y="${shipY}" width="${SHIP_IMAGE_SIZE}" height="${SHIP_IMAGE_SIZE}" preserveAspectRatio="xMidYMid slice" /></g>`
+		: `<text x="${rightCenterX}" y="${shipY + SHIP_IMAGE_SIZE / 2 + 6}" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#7d735c">SHIP</text>`;
+
+	// Gun Loadout: single horizontal row of large gun icons + numbered colored markers
+	const gunRowX = 52;
 	const gunCount = Math.max(1, ship.gunSlots.length);
-	const gunGap = ship.gunSlots.length > 6 ? 8 : 10;
-	const gunTileSize = Math.min(80, Math.floor((gunRowWidth - (gunCount - 1) * gunGap) / gunCount));
-	const gunRowY = 204;
+	const gunGap = gunCount > 6 ? 8 : 12;
+	const gunTileSize = Math.min(
+		GUN_MAX_TILE,
+		Math.floor((GUN_ROW_WIDTH - (gunCount - 1) * gunGap) / gunCount),
+	);
+	const gunRowY = 228;
 
 	const gunTilesSvg = ship.gunSlots
-		.map((slot, idx) => {
+		.map((_, idx) => {
 			const tileX = gunRowX + idx * (gunTileSize + gunGap);
 			const color = GUN_COLORS[idx % GUN_COLORS.length];
 			const gun = equippedGuns[idx] ?? null;
@@ -312,57 +342,55 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 			const isEquipped = gun !== null;
 			const pad = 6;
 			const imgSize = gunTileSize - pad * 2;
-			const badgeR = 10;
-			const badgeCx = tileX + 11;
-			const badgeCy = gunRowY + 11;
+			const badgeR = 13;
+			const badgeCx = tileX + badgeR;
+			const badgeCy = gunRowY + badgeR;
 
 			return `
 		<g>
-			<rect x="${tileX}" y="${gunRowY}" width="${gunTileSize}" height="${gunTileSize}" rx="8" fill="${isEquipped ? '#170c0b' : '#111111'}" stroke="${isEquipped ? color : '#b79d62'}" stroke-opacity="${isEquipped ? '0.65' : '0.25'}" stroke-width="${isEquipped ? '1.5' : '1'}" ${isEquipped ? '' : 'stroke-dasharray="4 3"'} />
+			<rect x="${tileX}" y="${gunRowY}" width="${gunTileSize}" height="${gunTileSize}" rx="10" fill="${isEquipped ? '#170c0b' : '#111111'}" stroke="${isEquipped ? color : '#b79d62'}" stroke-opacity="${isEquipped ? '0.82' : '0.25'}" stroke-width="${isEquipped ? '2.5' : '1'}" ${isEquipped ? '' : 'stroke-dasharray="4 3"'} />
 			${
 				gunIconUri
 					? `<image href="${gunIconUri}" x="${tileX + pad}" y="${gunRowY + pad}" width="${imgSize}" height="${imgSize}" preserveAspectRatio="xMidYMid meet" />`
 					: ''
 			}
-			<circle cx="${badgeCx}" cy="${badgeCy}" r="${badgeR}" fill="${color}" stroke="#ffffff" stroke-width="1.25" />
-			<text x="${badgeCx}" y="${badgeCy + 4}" text-anchor="middle" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#ffffff">${idx + 1}</text>
+			<circle cx="${badgeCx}" cy="${badgeCy}" r="${badgeR}" fill="${color}" stroke="#ffffff" stroke-width="1.6" />
+			<text x="${badgeCx}" y="${badgeCy + 5}" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="700" fill="#ffffff">${idx + 1}</text>
 		</g>`;
 		})
 		.join('');
 
-	// Crew Loadouts: 4 rows (Pilot + Crew 1..3), icons only for equipment
+	// Crew Loadouts: 4 compact rows (Pilot + Crew 1..3), smaller equipment icons only
 	const crewRows: Array<{
 		label: string;
-		sublabel: string;
 		slotTypes: string[];
 		skills: Array<number | null>;
 	}> = [
 		{
 			label: 'Pilot',
-			sublabel: 'Recommended',
 			slotTypes: classSkillSlots.Pilot ?? [],
 			skills: build.pilotSkills,
 		},
 		...build.crew.map((preset, idx) => ({
-			label: preset.role,
-			sublabel: `Crew ${idx + 1}`,
+			label: `${preset.role} ${idx + 1}`,
 			slotTypes: classSkillSlots[preset.role] ?? [],
 			skills: preset.skills,
 		})),
 	];
 
-	const crewStartY = 342;
-	const crewRowStep = 62;
+	const crewStartY = 376;
+	const crewRowStep = 52;
 	const crewIconsX = 184;
-	const crewIconsAvailW = 452;
+	const crewIconsAvailW = 532;
 
 	const crewRowsSvg = crewRows
 		.map((row, rIdx) => {
 			const rowY = crewStartY + rIdx * crewRowStep;
 			const slotCount = Math.max(1, row.slotTypes.length);
 			const sGap = 8;
-			const sTile = Math.min(54, Math.floor((crewIconsAvailW - (slotCount - 1) * sGap) / slotCount));
+			const sTile = Math.min(40, Math.floor((crewIconsAvailW - (slotCount - 1) * sGap) / slotCount));
 			const sPad = 4;
+			const tileY = rowY + Math.floor((40 - sTile) / 2);
 
 			const tilesSvg = row.slotTypes
 				.map((_, sIdx) => {
@@ -371,10 +399,10 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 					const skillIconUri = skillId !== null ? icons?.skills?.[skillId] : undefined;
 					const hasSkill = skillId !== null;
 					return `
-			<rect x="${tx}" y="${rowY}" width="${sTile}" height="${sTile}" rx="7" fill="${hasSkill ? '#1c1b18' : '#111111'}" stroke="#b79d62" stroke-opacity="${hasSkill ? '0.45' : '0.2'}" stroke-width="1" ${hasSkill ? '' : 'stroke-dasharray="3 3"'} />
+			<rect x="${tx}" y="${tileY}" width="${sTile}" height="${sTile}" rx="6" fill="${hasSkill ? '#1c1b18' : '#111111'}" stroke="#b79d62" stroke-opacity="${hasSkill ? '0.42' : '0.2'}" stroke-width="1" ${hasSkill ? '' : 'stroke-dasharray="3 3"'} />
 			${
 				skillIconUri
-					? `<image href="${skillIconUri}" x="${tx + sPad}" y="${rowY + sPad}" width="${sTile - sPad * 2}" height="${sTile - sPad * 2}" preserveAspectRatio="xMidYMid meet" />`
+					? `<image href="${skillIconUri}" x="${tx + sPad}" y="${tileY + sPad}" width="${sTile - sPad * 2}" height="${sTile - sPad * 2}" preserveAspectRatio="xMidYMid meet" />`
 					: ''
 			}`;
 				})
@@ -382,21 +410,21 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 
 			return `
 		<g>
-			<text x="56" y="${rowY + 24}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.label)}</text>
-			<text x="56" y="${rowY + 41}" font-family="DejaVu Sans" font-size="11" fill="#9a8d6c">${escapeXml(row.sublabel)}</text>
+			${rIdx % 2 === 0 ? `<rect x="44" y="${rowY - 4}" width="680" height="48" rx="8" fill="#1a1916" />` : ''}
+			<text x="58" y="${rowY + 25}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.label)}</text>
 			${tilesSvg}
 		</g>`;
 		})
 		.join('');
 
 	// Right panel: Top-View Gun Arc & Range Diagram
-	const panelX = 664;
-	const panelY = 70;
-	const panelSize = 492;
+	const panelX = rightColX;
+	const panelY = 228;
+	const panelSize = rightColSize;
 	const diagCx = panelX + panelSize / 2;
 	const diagCy = panelY + panelSize / 2;
-	const maxRadius = 200;
-	const hullHalfMax = 42;
+	const maxRadius = 152;
+	const hullHalfMax = 34;
 
 	let maxEquippedRange = 0;
 	for (const gun of equippedGuns) {
@@ -412,9 +440,10 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 		.map((frac) => {
 			const r = maxRadius * frac;
 			const label = `${Math.round(displayMaxRange * frac)}m`;
+			const showLabel = frac === 0.5 || frac === 1;
 			return `
-		<circle cx="${diagCx}" cy="${diagCy}" r="${r.toFixed(1)}" fill="none" stroke="#e8d8a6" stroke-opacity="0.16" stroke-dasharray="4 4" />
-		<text x="${diagCx + 5}" y="${(diagCy - r + 12).toFixed(1)}" font-family="DejaVu Sans" font-size="11" fill="#e8d8a6" fill-opacity="0.55">${label}</text>`;
+		<circle cx="${diagCx}" cy="${diagCy}" r="${r.toFixed(1)}" fill="none" stroke="#e8d8a6" stroke-opacity="0.18" stroke-dasharray="4 4" />
+		${showLabel ? `<text x="${diagCx + 4}" y="${(diagCy - r + 11).toFixed(1)}" font-family="DejaVu Sans" font-size="10" fill="#e8d8a6" fill-opacity="0.58">${label}</text>` : ''}`;
 		})
 		.join('');
 
@@ -428,8 +457,8 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 	const hullScale = hullHalfMax / maxCoord;
 	const rawHalfW = (ship.extentsX > 0 ? ship.extentsX : maxAbsX * 0.65) * hullScale;
 	const rawHalfL = (ship.extentsZ > 0 ? ship.extentsZ : maxAbsZ * 0.85) * hullScale;
-	const halfW = Math.max(12, Math.min(hullHalfMax, rawHalfW));
-	const halfL = Math.max(20, Math.min(hullHalfMax, rawHalfL));
+	const halfW = Math.max(11, Math.min(hullHalfMax, rawHalfW));
+	const halfL = Math.max(18, Math.min(hullHalfMax, rawHalfL));
 
 	const hullPoints = [
 		`${diagCx},${(diagCy - halfL).toFixed(2)}`,
@@ -457,21 +486,21 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 			const radius = Math.max(14, gun.range * rangeToPx);
 			if (sweep >= 360) {
 				arcsSvgParts.push(
-					`<circle cx="${gx.toFixed(2)}" cy="${gy.toFixed(2)}" r="${radius.toFixed(2)}" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-opacity="0.85" stroke-width="1.5" />`,
+					`<circle cx="${gx.toFixed(2)}" cy="${gy.toFixed(2)}" r="${radius.toFixed(2)}" fill="${color}" fill-opacity="0.2" stroke="${color}" stroke-opacity="0.88" stroke-width="1.6" />`,
 				);
 			} else if (sweep > 0) {
 				const d = buildTopArcPath(gx, gy, slot.facingYaw, gun.minYaw, gun.maxYaw, radius);
 				arcsSvgParts.push(
-					`<path d="${d}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.85" stroke-width="1.5" />`,
+					`<path d="${d}" fill="${color}" fill-opacity="0.23" stroke="${color}" stroke-opacity="0.88" stroke-width="1.6" />`,
 				);
 			}
 			const clX = gx + facingDir.dx * radius;
 			const clY = gy + facingDir.dy * radius;
 			arcsSvgParts.push(
-				`<line x1="${gx.toFixed(2)}" y1="${gy.toFixed(2)}" x2="${clX.toFixed(2)}" y2="${clY.toFixed(2)}" stroke="${color}" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="4 3" />`,
+				`<line x1="${gx.toFixed(2)}" y1="${gy.toFixed(2)}" x2="${clX.toFixed(2)}" y2="${clY.toFixed(2)}" stroke="${color}" stroke-opacity="0.68" stroke-width="1.15" stroke-dasharray="4 3" />`,
 			);
 		} else {
-			const arrow = buildArrow(gx, gy, facingDir.dx, facingDir.dy, 26);
+			const arrow = buildArrow(gx, gy, facingDir.dx, facingDir.dy, 22);
 			arcsSvgParts.push(
 				`<line x1="${gx.toFixed(2)}" y1="${gy.toFixed(2)}" x2="${arrow.lineX.toFixed(2)}" y2="${arrow.lineY.toFixed(2)}" stroke="${color}" stroke-opacity="0.85" stroke-width="2" />`,
 			);
@@ -481,14 +510,14 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 		}
 
 		markersSvgParts.push(
-			`<circle cx="${gx.toFixed(2)}" cy="${gy.toFixed(2)}" r="10" fill="${color}" stroke="#ffffff" stroke-width="1.5" />`,
+			`<circle cx="${gx.toFixed(2)}" cy="${gy.toFixed(2)}" r="9" fill="${color}" stroke="#ffffff" stroke-width="1.5" />`,
 		);
 		markersSvgParts.push(
-			`<text x="${gx.toFixed(2)}" y="${(gy + 4).toFixed(2)}" text-anchor="middle" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#ffffff">${idx + 1}</text>`,
+			`<text x="${gx.toFixed(2)}" y="${(gy + 3.6).toFixed(2)}" text-anchor="middle" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#ffffff">${idx + 1}</text>`,
 		);
 	});
 
-	const diagramCaption = `${versionId !== null ? `v${versionId} · ` : ''}Top View · Max Ring ${displayMaxRange.toLocaleString()}m`;
+	const diagramRangeCaption = `${versionId !== null ? `v${versionId} · ` : ''}${displayMaxRange.toLocaleString()}m`;
 
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${OG_WIDTH}" height="${OG_HEIGHT}" viewBox="0 0 ${OG_WIDTH} ${OG_HEIGHT}">
@@ -496,46 +525,60 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 		<clipPath id="diag-clip">
 			<rect x="${panelX}" y="${panelY}" width="${panelSize}" height="${panelSize}" rx="12" />
 		</clipPath>
+		<clipPath id="ship-clip">
+			<rect x="${shipX}" y="${shipY}" width="${SHIP_IMAGE_SIZE}" height="${SHIP_IMAGE_SIZE}" rx="16" />
+		</clipPath>
+		<radialGradient id="ship-glow" cx="50%" cy="50%" r="50%">
+			<stop offset="0%" stop-color="${mode.glow}" stop-opacity="0.28" />
+			<stop offset="58%" stop-color="#b79d62" stop-opacity="0.12" />
+			<stop offset="100%" stop-color="#121211" stop-opacity="0" />
+		</radialGradient>
 	</defs>
 
 	<rect x="0" y="0" width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="#0a0a0a" />
-	<rect x="20" y="20" width="${OG_WIDTH - 40}" height="${OG_HEIGHT - 40}" rx="16" fill="#141414" stroke="#b79d62" stroke-opacity="0.35" stroke-width="2" />
-	<rect x="20" y="20" width="8" height="${OG_HEIGHT - 40}" rx="4" fill="#b79d62" />
+	<rect x="20" y="20" width="${OG_WIDTH - 40}" height="${OG_HEIGHT - 40}" rx="16" fill="#121211" stroke="#2c2a24" stroke-width="2" />
+	<rect x="20" y="20" width="12" height="${OG_HEIGHT - 40}" rx="5" fill="${mode.fill}" />
 
-	<!-- Header -->
-	<rect x="${shipBoxX}" y="${shipBoxY}" width="${shipBoxSize}" height="${shipBoxSize}" rx="10" fill="#0f0f0f" stroke="#b79d62" stroke-opacity="0.35" stroke-width="1.5" />
-	${shipIconSvg}
-	<text x="168" y="66" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#b79d62" letter-spacing="1.6">GUNS OF ICARUS LIBRARY · SHIP BUILDER</text>
-	<text x="168" y="98" font-family="DejaVu Sans" font-size="26" font-weight="700" fill="#f3e6be">${escapeXml(titleText)}</text>
-	<text x="168" y="121" font-family="DejaVu Sans" font-size="15" font-weight="700" fill="#b79d62">${escapeXml(ship.nameEn)}</text>
+	<!-- Top-Left Pills: Mode + Ship Name -->
+	<rect x="52" y="44" width="102" height="42" rx="10" fill="${mode.fill}" stroke="${mode.border}" stroke-width="1.8" />
+	<text x="103" y="73" text-anchor="middle" font-family="DejaVu Sans" font-size="24" font-weight="700" fill="#ffffff" letter-spacing="1">${mode.label}</text>
+
+	<rect x="166" y="44" width="${shipPillW}" height="42" rx="10" fill="#231e14" stroke="#d4b978" stroke-width="2" />
+	<text x="${166 + shipPillW / 2}" y="72" text-anchor="middle" font-family="DejaVu Sans" font-size="21" font-weight="700" fill="#f8eed0" letter-spacing="1.4">${escapeXml(shipLabel)}</text>
+
+	<!-- Single-Line Title & 2-Line Description -->
+	<text x="52" y="138" font-family="DejaVu Sans" font-size="${titleFontSize}" font-weight="700" fill="#ffffff">${escapeXml(titleText)}</text>
 	${descriptionSvg}
 
-	<!-- Gun Loadout (Single Row, Icons + Numbered Markers) -->
-	<line x1="56" y1="176" x2="636" y2="176" stroke="#b79d62" stroke-opacity="0.22" stroke-width="1" />
-	<text x="56" y="194" font-family="DejaVu Sans" font-size="12" font-weight="700" fill="#b79d62" letter-spacing="1.2">GUN LOADOUT</text>
+	<!-- Gun Loadout (Single Row, Large Icons + Numbered Markers) -->
 	${gunTilesSvg}
 
-	<!-- Crew Loadouts (One Row per Crew, Equipment Icons Only) -->
-	<line x1="56" y1="306" x2="636" y2="306" stroke="#b79d62" stroke-opacity="0.22" stroke-width="1" />
-	<text x="56" y="328" font-family="DejaVu Sans" font-size="12" font-weight="700" fill="#b79d62" letter-spacing="1.2">CREW LOADOUTS</text>
+	<!-- Crew Recommendations (4 Compact Rows, Smaller Equipment Icons Only) -->
+	<text x="52" y="360" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#9a8d6c" letter-spacing="1.4">CREW RECOMMENDATIONS</text>
 	${crewRowsSvg}
 
+	<!-- Right Column: Large Ship Portrait (No Label Underneath) -->
+	<circle cx="${rightCenterX}" cy="${shipY + SHIP_IMAGE_SIZE / 2}" r="108" fill="url(#ship-glow)" />
+	${shipIconSvg}
+	<rect x="${shipX}" y="${shipY}" width="${SHIP_IMAGE_SIZE}" height="${SHIP_IMAGE_SIZE}" rx="16" fill="none" stroke="#d4b978" stroke-opacity="0.72" stroke-width="2" />
+
 	<!-- Right Panel: Top-View Gun Arc & Range Diagram -->
-	<text x="${panelX + panelSize}" y="58" text-anchor="end" font-family="DejaVu Sans" font-size="12" fill="#9a8d6c">${escapeXml(diagramCaption)}</text>
-	<rect x="${panelX}" y="${panelY}" width="${panelSize}" height="${panelSize}" rx="12" fill="#0f0f0f" stroke="#b79d62" stroke-opacity="0.28" stroke-width="1.5" />
+	<rect x="${panelX}" y="${panelY}" width="${panelSize}" height="${panelSize}" rx="12" fill="#0e0e0d" stroke="#b79d62" stroke-opacity="0.32" stroke-width="1.5" />
 	${ringsSvg}
-	<line x1="${diagCx}" y1="${panelY + 26}" x2="${diagCx}" y2="${panelY + panelSize - 26}" stroke="#e8d8a6" stroke-opacity="0.14" />
-	<line x1="${panelX + 26}" y1="${diagCy}" x2="${panelX + panelSize - 26}" y2="${diagCy}" stroke="#e8d8a6" stroke-opacity="0.14" />
-	<text x="${diagCx}" y="${panelY + 20}" text-anchor="middle" font-family="DejaVu Sans" font-size="12" font-weight="700" fill="#e8d8a6" fill-opacity="0.7" letter-spacing="1.5">BOW</text>
-	<text x="${diagCx}" y="${panelY + panelSize - 10}" text-anchor="middle" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#e8d8a6" fill-opacity="0.5" letter-spacing="1.5">STERN</text>
-	<text x="${panelX + 12}" y="${diagCy + 4}" text-anchor="start" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#e8d8a6" fill-opacity="0.5">PORT</text>
-	<text x="${panelX + panelSize - 12}" y="${diagCy + 4}" text-anchor="end" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#e8d8a6" fill-opacity="0.5">STBD</text>
+	<line x1="${diagCx}" y1="${panelY + 24}" x2="${diagCx}" y2="${panelY + panelSize - 24}" stroke="#e8d8a6" stroke-opacity="0.14" />
+	<line x1="${panelX + 24}" y1="${diagCy}" x2="${panelX + panelSize - 24}" y2="${diagCy}" stroke="#e8d8a6" stroke-opacity="0.14" />
+	<text x="${panelX + 12}" y="${panelY + 19}" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#9a8d6c">TOP VIEW</text>
+	<text x="${panelX + panelSize - 12}" y="${panelY + 19}" text-anchor="end" font-family="DejaVu Sans" font-size="10" fill="#9a8d6c">${escapeXml(diagramRangeCaption)}</text>
+	<text x="${diagCx}" y="${panelY + 18}" text-anchor="middle" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#e8d8a6" fill-opacity="0.72" letter-spacing="1.4">BOW</text>
+	<text x="${diagCx}" y="${panelY + panelSize - 9}" text-anchor="middle" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#e8d8a6" fill-opacity="0.48" letter-spacing="1.4">STERN</text>
+	<text x="${panelX + 10}" y="${diagCy + 4}" text-anchor="start" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#e8d8a6" fill-opacity="0.48">PORT</text>
+	<text x="${panelX + panelSize - 10}" y="${diagCy + 4}" text-anchor="end" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#e8d8a6" fill-opacity="0.48">STBD</text>
 
 	<g clip-path="url(#diag-clip)">
 		${arcsSvgParts.join('\n\t\t')}
 	</g>
 
-	<polygon points="${hullPoints}" fill="#e8d8a6" fill-opacity="0.14" stroke="#e8d8a6" stroke-opacity="0.6" stroke-width="1.75" />
+	<polygon points="${hullPoints}" fill="#e8d8a6" fill-opacity="0.16" stroke="#e8d8a6" stroke-opacity="0.65" stroke-width="1.6" />
 	${markersSvgParts.join('\n\t')}
 </svg>`;
 }
@@ -621,14 +664,17 @@ export async function resolveOgIconDataUris(
 	const tasks: Array<Promise<void>> = [];
 
 	const gunCount = Math.max(1, ship.gunSlots.length);
-	const gunGap = ship.gunSlots.length > 6 ? 8 : 10;
-	const gunTileSize = Math.min(80, Math.floor((580 - (gunCount - 1) * gunGap) / gunCount));
+	const gunGap = gunCount > 6 ? 8 : 12;
+	const gunTileSize = Math.min(
+		GUN_MAX_TILE,
+		Math.floor((GUN_ROW_WIDTH - (gunCount - 1) * gunGap) / gunCount),
+	);
 	const gunImgSize = Math.max(1, gunTileSize - 12);
 
 	const shipUrl = shipAssetUrls[`/src/lib/assets/ships/${ship.nameEn.toLowerCase()}.webp`];
 	if (shipUrl) {
 		tasks.push(
-			loadWebpAsPngDataUri(shipUrl, 84)
+			loadWebpAsPngDataUri(shipUrl, SHIP_IMAGE_SIZE)
 				.then((uri) => {
 					icons.ship = uri;
 				})

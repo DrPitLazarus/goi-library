@@ -34,6 +34,7 @@ export interface ShipBuilderData {
 
 interface RawBuilderGunItem extends RawConfigItem {
 	Size?: string;
+	GameType?: string;
 	Range?: number;
 	MinYawDegrees?: number;
 	MaxYawDegrees?: number;
@@ -92,6 +93,7 @@ export async function getShipBuilderDataForVersion(
 						'Name', ${serverConfigEntity.data}->'Name',
 						'NameText', ${serverConfigEntity.data}->'NameText',
 						'Size', ${serverConfigEntity.data}->'Size',
+						'GameType', ${serverConfigEntity.data}->'GameType',
 						'Range', ${serverConfigEntity.data}->'Range',
 						'MinYawDegrees', ${serverConfigEntity.data}->'MinYawDegrees',
 						'MaxYawDegrees', ${serverConfigEntity.data}->'MaxYawDegrees',
@@ -179,6 +181,7 @@ export async function getShipBuilderDataForVersion(
 				directAmount: Number(item.DefaultAmmunition?.DirectHit?.Amount ?? 0),
 				burstType: normalizeDamageType(item.DefaultAmmunition?.BurstHit?.Type) ?? '',
 				burstAmount: Number(item.DefaultAmmunition?.BurstHit?.Amount ?? 0),
+				coopOnly: item.GameType === 'Coop',
 			}))
 			.sort((a, b) => {
 				if (a.size !== b.size) return a.size.localeCompare(b.size);

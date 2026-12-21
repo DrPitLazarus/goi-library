@@ -1,5 +1,6 @@
 export type CrewRole = 'Engineer' | 'Gunner';
 export type AvatarClass = 'Pilot' | CrewRole;
+export type BuildMode = 'pvp' | 'pve';
 
 export const MAX_BUILD_NAME_LENGTH = 80;
 export const MAX_BUILD_DESCRIPTION_LENGTH = 280;
@@ -55,6 +56,7 @@ export interface ShipBuilderGun {
 	directAmount: number;
 	burstType: string;
 	burstAmount: number;
+	coopOnly: boolean;
 }
 
 export interface ShipBuilderSkill {
@@ -78,6 +80,7 @@ export interface CrewPresetState {
 
 export interface ShipBuildState {
 	shipId: number;
+	mode: BuildMode;
 	guns: Array<number | null>;
 	name: string;
 	description: string;
@@ -92,6 +95,7 @@ interface CompactCrewPreset {
 
 interface CompactShipBuild {
 	s: number;
+	m?: 'E';
 	g?: Array<number | null>;
 	n?: string;
 	d?: string;
@@ -130,6 +134,9 @@ function hasAnyValue(arr: Array<number | null>): boolean {
 export function encodeShipBuild(state: ShipBuildState): string {
 	const compact: CompactShipBuild = { s: state.shipId };
 
+	if (state.mode === 'pve') {
+		compact.m = 'E';
+	}
 	if (hasAnyValue(state.guns)) {
 		compact.g = state.guns;
 	}
@@ -183,6 +190,12 @@ export function decodeShipBuild(encoded: string | null | undefined): Partial<Shi
 
 	if (typeof obj.s === 'number' && Number.isInteger(obj.s) && obj.s > 0) {
 		result.shipId = obj.s;
+	}
+
+	if (obj.m === 'E' || obj.m === 'pve') {
+		result.mode = 'pve';
+	} else if (obj.m === 'P' || obj.m === 'pvp') {
+		result.mode = 'pvp';
 	}
 
 	if (Array.isArray(obj.g)) {
@@ -240,6 +253,41 @@ function sanitizeSkillArray(
 	});
 }
 
+export function hasPveSelection(
+	guns: Array<number | null>,
+	pilotSkills: Array<number | null>,
+	crew: CrewPresetState[],
+	gunsById: Map<number, ShipBuilderGun>,
+	classSkillSlots: Record<AvatarClass, string[]>,
+	skillsByType: Record<string, ShipBuilderSkill[]>,
+): boolean {
+	for (const gunId of guns) {
+		if (gunId !== null && gunsById.get(gunId)?.coopOnly) {
+			return true;
+		}
+	}
+
+	const checkSkills = (skills: Array<number | null>, slotTypes: string[]) => {
+		for (let i = 0; i < skills.length; i++) {
+			const skillId = skills[i];
+			if (skillId === null) continue;
+			const slotType = slotTypes[i] ?? '';
+			if (slotType.startsWith('Special')) return true;
+			const list = skillsByType[slotType] ?? [];
+			if (list.some((skill) => skill.id === skillId && skill.coopOnly)) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	if (checkSkills(pilotSkills, classSkillSlots.Pilot ?? [])) return true;
+	for (const preset of crew) {
+		if (checkSkills(preset.skills, classSkillSlots[preset.role] ?? [])) return true;
+	}
+	return false;
+}
+
 export function createEmptyCrewPreset(
 	role: CrewRole,
 	classSkillSlots: Record<AvatarClass, string[]>,
@@ -256,6 +304,7 @@ export function createDefaultShipBuild(
 ): ShipBuildState {
 	return {
 		shipId: ship.id,
+		mode: 'pvp',
 		guns: ship.gunSlots.map(() => null),
 		name: '',
 		description: '',
@@ -279,6 +328,7 @@ export function sanitizeShipBuild(
 	if (!fallbackShip) {
 		return {
 			shipId: 0,
+			mode: decoded?.mode ?? 'pvp',
 			guns: [],
 			name: decoded?.name?.slice(0, MAX_BUILD_NAME_LENGTH) ?? '',
 			description: decoded?.description?.slice(0, MAX_BUILD_DESCRIPTION_LENGTH) ?? '',
@@ -321,8 +371,18 @@ export function sanitizeShipBuild(
 		};
 	}) as [CrewPresetState, CrewPresetState, CrewPresetState];
 
+	const mode: BuildMode =
+		decoded?.mode === 'pve'
+			? 'pve'
+			: decoded?.mode === 'pvp'
+				? 'pvp'
+				: hasPveSelection(sanitizedGuns, pilotSkills, crew, gunsById, classSkillSlots, skillsByType)
+					? 'pve'
+					: 'pvp';
+
 	return {
 		shipId: ship.id,
+		mode,
 		guns: sanitizedGuns,
 		name: (decoded?.name ?? '').slice(0, MAX_BUILD_NAME_LENGTH),
 		description: (decoded?.description ?? '').slice(0, MAX_BUILD_DESCRIPTION_LENGTH),

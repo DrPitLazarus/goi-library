@@ -77,16 +77,19 @@ const MOCK_GUNS: ShipBuilderGun[] = [
 		directAmount: 15,
 		burstType: 'explosive',
 		burstAmount: 50,
+		coopOnly: false,
 	},
 ];
 
 describe('buildShipBuilderOgSvg', () => {
-	it('renders ship icon, gun icon row with numbered markers, 4 crew rows without stats line', () => {
+	it('renders Layout C with PvE Team Blue theme, single-line title, 2-line description, large ship portrait without label, gun row, and compact crew rows', () => {
 		const build: ShipBuildState = {
 			shipId: 11,
+			mode: 'pve',
 			guns: [203, null],
 			name: 'A < B & "C"',
-			description: 'Close-range <brawl> & volley',
+			description:
+				'Close-range <brawl> & volley with enough characters to wrap cleanly onto a second description line.',
 			pilotSkills: [10, null, null, null, null, null],
 			crew: [
 				{ role: 'Gunner', skills: [20, null, null, null, null, null, null] },
@@ -114,8 +117,15 @@ describe('buildShipBuilderOgSvg', () => {
 
 		expect(svg).toContain(`width="${OG_WIDTH}"`);
 		expect(svg).toContain(`height="${OG_HEIGHT}"`);
+		expect(svg).toContain('>PvE<');
+		expect(svg).toContain('#2F617F');
+		expect(svg).toContain('>GOLDFISH<');
+		expect(svg).not.toContain('>Goldfish<');
 		expect(svg).toContain('A &lt; B &amp; &quot;C&quot;');
 		expect(svg).toContain('Close-range &lt;brawl&gt; &amp; volley');
+		expect(svg).toContain('y="172"');
+		expect(svg).toContain('y="196"');
+		expect(svg).toContain('width="180" height="180"');
 		expect(svg).not.toContain('Speed 42.1');
 		expect(svg).not.toContain('Hull 900');
 		expect(svg).not.toContain('Armor 431');
@@ -124,20 +134,20 @@ describe('buildShipBuilderOgSvg', () => {
 		expect(svg).toContain('data:image/png;base64,SKILL0');
 		expect(svg).toContain('data:image/png;base64,SKILL10');
 		expect(svg).toContain('data:image/png;base64,SKILL20');
-		expect(svg).toContain('GUN LOADOUT');
-		expect(svg).toContain('CREW LOADOUTS');
+		expect(svg).toContain('CREW RECOMMENDATIONS');
 		expect(svg).toContain('>Pilot<');
-		expect(svg).toContain('>Crew 1<');
-		expect(svg).toContain('>Crew 2<');
-		expect(svg).toContain('>Crew 3<');
-		expect(svg).toContain('v5 · Top View');
+		expect(svg).toContain('>Gunner 1<');
+		expect(svg).toContain('>Engineer 2<');
+		expect(svg).toContain('>Engineer 3<');
+		expect(svg).toContain('v5 · 750m');
 		expect(svg).toContain('<path d="M ');
 		expect(svg).toContain('<polygon points="');
 	});
 
-	it('falls back cleanly when build name and icons are missing', () => {
+	it('renders PvP Team Red theme and falls back cleanly when build name and icons are missing', () => {
 		const build: ShipBuildState = {
 			shipId: 11,
+			mode: 'pvp',
 			guns: [null, null],
 			name: '',
 			description: '',
@@ -155,8 +165,10 @@ describe('buildShipBuilderOgSvg', () => {
 			guns: [],
 		});
 
+		expect(svg).toContain('>PvP<');
+		expect(svg).toContain('#743535');
 		expect(svg).toContain('Goldfish Build');
-		expect(svg).toContain('Max Ring 1,000m');
+		expect(svg).toContain('>1,000m<');
 		expect(svg).not.toContain('<script');
 	});
 });

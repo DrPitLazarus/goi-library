@@ -45,6 +45,7 @@ const MOCK_GUNS: ShipBuilderGun[] = [
 		directAmount: 7.5,
 		burstType: 'EXPLOSIVE',
 		burstAmount: 10,
+		coopOnly: false,
 	},
 	{
 		id: 203,
@@ -64,6 +65,27 @@ const MOCK_GUNS: ShipBuilderGun[] = [
 		directAmount: 15,
 		burstType: 'EXPLOSIVE',
 		burstAmount: 50,
+		coopOnly: false,
+	},
+	{
+		id: 1660,
+		name: 'Detonator',
+		nameEn: 'Roaring Tiger Heavy Detonator',
+		size: 'MEDIUM',
+		range: 850,
+		minYaw: -40,
+		maxYaw: 40,
+		minPitch: -20,
+		maxPitch: 35,
+		maxHealth: 400,
+		clipSize: 12,
+		cooldownTime: 0.5,
+		reloadTime: 10,
+		directType: 'EXPLOSIVE',
+		directAmount: 40,
+		burstType: 'EXPLOSIVE',
+		burstAmount: 80,
+		coopOnly: true,
 	},
 ];
 
@@ -89,6 +111,7 @@ describe('ship-builder URL codec', () => {
 	it('round-trips a full build including Unicode text', () => {
 		const build: ShipBuildState = {
 			shipId: 11,
+			mode: 'pve',
 			guns: [203, 171, null],
 			name: 'Brawler ★ Goldfish — 炎',
 			description: 'Close-range armor shred & Hwacha volley 🚀',
@@ -110,6 +133,7 @@ describe('ship-builder URL codec', () => {
 	it('preserves skill activation ID 0 (Pipe Wrench) across encode, decode, and sanitize', () => {
 		const build: ShipBuildState = {
 			shipId: 11,
+			mode: 'pvp',
 			guns: [null, null, null],
 			name: '',
 			description: '',
@@ -146,6 +170,7 @@ describe('ship-builder URL codec', () => {
 	it('omits empty defaults for compact links', () => {
 		const encoded = encodeShipBuild({
 			shipId: 11,
+			mode: 'pvp',
 			guns: [null, null, null],
 			name: '',
 			description: '',
@@ -162,6 +187,35 @@ describe('ship-builder URL codec', () => {
 });
 
 describe('sanitizeShipBuild', () => {
+	it('auto-detects PvE mode when decoded mode is omitted and PvE gun or skill is selected', () => {
+		const withPveGun = sanitizeShipBuild(
+			{ shipId: 11, guns: [1660, null, null] },
+			MOCK_SHIPS,
+			MOCK_GUNS,
+			DEFAULT_CLASS_SKILL_SLOTS,
+			MOCK_SKILLS_BY_TYPE,
+		);
+		expect(withPveGun.mode).toBe('pve');
+
+		const withPveSkill = sanitizeShipBuild(
+			{ shipId: 11, pilotSkills: [null, null, null, null, null, 50] },
+			MOCK_SHIPS,
+			MOCK_GUNS,
+			DEFAULT_CLASS_SKILL_SLOTS,
+			MOCK_SKILLS_BY_TYPE,
+		);
+		expect(withPveSkill.mode).toBe('pve');
+
+		const pvpOnly = sanitizeShipBuild(
+			{ shipId: 11, guns: [203, 171, null] },
+			MOCK_SHIPS,
+			MOCK_GUNS,
+			DEFAULT_CLASS_SKILL_SLOTS,
+			MOCK_SKILLS_BY_TYPE,
+		);
+		expect(pvpOnly.mode).toBe('pvp');
+	});
+
 	it('falls back to first standard ship and drops mismatched gun sizes and skill types', () => {
 		const sanitized = sanitizeShipBuild(
 			{

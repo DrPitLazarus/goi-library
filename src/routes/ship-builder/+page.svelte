@@ -18,9 +18,11 @@
 		decodeShipBuild,
 		encodeShipBuild,
 		formatGunSize,
+		hasPveSelection,
 		MAX_BUILD_DESCRIPTION_LENGTH,
 		MAX_BUILD_NAME_LENGTH,
 		sanitizeShipBuild,
+		type BuildMode,
 		type CrewRole,
 		type ShipBuildState,
 	} from '#lib/ship-builder.ts';
@@ -56,6 +58,7 @@
 	function cloneBuild(src: ShipBuildState): ShipBuildState {
 		return {
 			shipId: src.shipId,
+			mode: src.mode,
 			guns: [...src.guns],
 			name: src.name,
 			description: src.description,
@@ -84,6 +87,7 @@
 	let build = $state<ShipBuildState>(untrack(() => resolveBuildFromUrl()));
 	let highlightedSlot = $state<string | null>(null);
 	let copied = $state(false);
+	let pvpDisabledNotice = $state(false);
 	let urlDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastSyncedVersionId = untrack(() => data.serverConfig.selectedVersion?.id ?? null);
 	let lastSyncedB = untrack(() => page.url.searchParams.get('b') ?? '');
@@ -128,6 +132,38 @@
 			: [],
 	);
 
+	let hasPveEquipped = $derived(
+		hasPveSelection(
+			build.guns,
+			build.pilotSkills,
+			build.crew,
+			gunsById,
+			data.classSkillSlots,
+			data.skillsByType,
+		),
+	);
+
+	$effect(() => {
+		if (!hasPveEquipped) {
+			pvpDisabledNotice = false;
+		}
+	});
+
+	let ogImageUrl = $derived.by(() => {
+		const params = new URLSearchParams();
+		if (build.shipId > 0) {
+			params.set('b', encodeShipBuild(build));
+		}
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		if (selectedVersionId !== null && selectedVersionId !== latestVersionId) {
+			params.set('v', String(selectedVersionId));
+		}
+		return params.size > 0
+			? `/api/ship-builder/og.png?${params.toString()}`
+			: '/api/ship-builder/og.png';
+	});
+
 	function buildShareUrl(): string {
 		const params = new URLSearchParams();
 		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
@@ -158,6 +194,23 @@
 		}
 	}
 
+	function isPveSkill(slotType: string, skillId: number | null): boolean {
+		if (skillId === null) return false;
+		if (slotType.startsWith('Special')) return true;
+		const list = data.skillsByType[slotType] ?? [];
+		return list.some((skill) => skill.id === skillId && skill.coopOnly);
+	}
+
+	function handleModeChange(nextMode: BuildMode) {
+		if (nextMode === 'pvp' && hasPveEquipped) {
+			pvpDisabledNotice = true;
+			return;
+		}
+		pvpDisabledNotice = false;
+		build.mode = nextMode;
+		syncUrl(true);
+	}
+
 	function handleShipChange(val: string) {
 		const nextId = Number(val);
 		const nextShip = data.ships.find((s) => s.id === nextId);
@@ -165,20 +218,29 @@
 		build.shipId = nextShip.id;
 		build.guns = nextShip.gunSlots.map(() => null);
 		highlightedSlot = null;
+		pvpDisabledNotice = false;
 		syncUrl(true);
 	}
 
 	function handleGunChange(slotIdx: number, val: string) {
 		const nextGuns = [...build.guns];
-		nextGuns[slotIdx] = val === 'EMPTY' ? null : Number(val);
+		const gunId = val === 'EMPTY' ? null : Number(val);
+		nextGuns[slotIdx] = gunId;
 		build.guns = nextGuns;
+		if (gunId !== null && gunsById.get(gunId)?.coopOnly) {
+			build.mode = 'pve';
+		}
 		syncUrl(true);
 	}
 
 	function handlePilotSkillChange(slotIdx: number, val: string) {
 		const next = [...build.pilotSkills];
-		next[slotIdx] = val === 'EMPTY' ? null : Number(val);
+		const skillId = val === 'EMPTY' ? null : Number(val);
+		next[slotIdx] = skillId;
 		build.pilotSkills = next;
+		if (isPveSkill(data.classSkillSlots.Pilot[slotIdx] ?? '', skillId)) {
+			build.mode = 'pve';
+		}
 		syncUrl(true);
 	}
 
@@ -194,10 +256,14 @@
 	function handleCrewSkillChange(crewIdx: number, slotIdx: number, val: string) {
 		const current = build.crew[crewIdx];
 		const nextSkills = [...current.skills];
-		nextSkills[slotIdx] = val === 'EMPTY' ? null : Number(val);
+		const skillId = val === 'EMPTY' ? null : Number(val);
+		nextSkills[slotIdx] = skillId;
 		const nextCrew: ShipBuildState['crew'] = [build.crew[0], build.crew[1], build.crew[2]];
 		nextCrew[crewIdx] = { role: current.role, skills: nextSkills };
 		build.crew = nextCrew;
+		if (isPveSkill((data.classSkillSlots[current.role] ?? [])[slotIdx] ?? '', skillId)) {
+			build.mode = 'pve';
+		}
 		syncUrl(true);
 	}
 
@@ -205,6 +271,7 @@
 		if (!selectedShip) return;
 		build = createDefaultShipBuild(selectedShip, data.classSkillSlots);
 		highlightedSlot = null;
+		pvpDisabledNotice = false;
 		syncUrl(true);
 	}
 
@@ -309,18 +376,25 @@
 		if (!selectedShip) return;
 		const loadout = selectedShip.defaultGunLoadouts.find((l) => l.key === key);
 		if (!loadout) return;
-		build.guns = selectedShip.gunSlots.map((slot) => {
+		const nextGuns = selectedShip.gunSlots.map((slot) => {
 			const rawId = loadout.guns[slot.slot];
 			const g = rawId !== undefined ? gunsById.get(rawId) : undefined;
 			return g && g.size === slot.size ? g.id : null;
 		});
+		build.guns = nextGuns;
+		if (
+			loadout.gameType === 'Coop' ||
+			nextGuns.some((gunId) => gunId !== null && gunsById.get(gunId)?.coopOnly)
+		) {
+			build.mode = 'pve';
+		}
 		syncUrl(true);
 	}
 </script>
 
 <svelte:head>
 	<meta name="description" content={data.og.description} />
-	<meta name="theme-color" content="#b79d62" />
+	<meta name="theme-color" content={data.og.themeColor} />
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content={appName} />
 	<meta property="og:title" content={data.og.title} />
@@ -338,9 +412,6 @@
 
 <div class="flex flex-wrap items-center gap-3">
 	<h1>Ship Builder</h1>
-	{#if build.name.trim()}
-		<span class="text-lg text-muted-foreground">— {build.name.trim()}</span>
-	{/if}
 </div>
 
 <p class="my-1! text-sm">
@@ -360,6 +431,14 @@
 		</Button>
 		<Button variant="outline" size="sm" onclick={handleReset}>Reset Build</Button>
 		{#if selectedShip}
+			<Button
+				variant="outline"
+				size="sm"
+				href={ogImageUrl}
+				rel="noopener noreferrer"
+			>
+				Open Embed Image
+			</Button>
 			<Button variant="outline" size="sm" href={buildShipExplorerUrl(selectedShip.id)}>
 				View Ship Entity
 			</Button>
@@ -433,6 +512,40 @@
 								</Select.Content>
 							</Select.Root>
 						</div>
+					</div>
+					<div>
+						<Label>Mode</Label>
+						<div class="mt-1 inline-flex rounded-md border border-border bg-muted/20 p-0.5" role="group" aria-label="Build mode">
+							<button
+								type="button"
+								class="rounded px-4 py-1.5 text-sm font-semibold transition-colors {hasPveEquipped
+									? 'cursor-not-allowed border border-transparent text-muted-foreground opacity-45'
+									: build.mode === 'pvp'
+										? 'border border-[#9e4f4f] bg-[#743535] text-white'
+										: 'border border-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+								aria-pressed={build.mode === 'pvp'}
+								aria-disabled={hasPveEquipped}
+								title={hasPveEquipped ? 'Remove PvE guns or abilities to switch to PvP.' : undefined}
+								onclick={() => handleModeChange('pvp')}
+							>
+								PvP
+							</button>
+							<button
+								type="button"
+								class="rounded px-4 py-1.5 text-sm font-semibold transition-colors {build.mode === 'pve'
+									? 'border border-[#4b8ab0] bg-[#2F617F] text-white'
+									: 'border border-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+								aria-pressed={build.mode === 'pve'}
+								onclick={() => handleModeChange('pve')}
+							>
+								PvE
+							</button>
+						</div>
+						{#if pvpDisabledNotice && hasPveEquipped}
+							<p class="mt-1 mb-0 text-xs text-muted-foreground" role="status">
+								PvP is unavailable while PvE guns or abilities are equipped.
+							</p>
+						{/if}
 					</div>
 				</div>
 	
@@ -523,8 +636,11 @@
 											<Select.Group>
 												<Select.Item value="EMPTY" label="— Empty —">— Empty —</Select.Item>
 												{#each options as gun (gun.id)}
-													<Select.Item value={String(gun.id)} label={gun.nameEn}>
+													<Select.Item value={String(gun.id)} label={gun.coopOnly ? `${gun.nameEn} (PvE)` : gun.nameEn}>
 														{gun.nameEn}
+														{#if gun.coopOnly}
+															<span class="ml-1 text-xs text-muted-foreground">(PvE)</span>
+														{/if}
 														<span class="ml-1 text-xs text-muted-foreground">
 															({Math.round(gun.range)}m)
 														</span>

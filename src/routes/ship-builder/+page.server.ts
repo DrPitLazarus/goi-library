@@ -69,6 +69,7 @@ export const load = (async ({ url, setHeaders }) => {
 				: `${matchedShip.nameEn} Build`
 			: 'Ship Builder',
 		description: ogDescParts.join(' • '),
+		themeColor: initialBuild.mode === 'pve' ? '#2F617F' : '#743535',
 		imagePath:
 			ogParams.size > 0
 				? `/api/ship-builder/og.png?${ogParams.toString()}`
