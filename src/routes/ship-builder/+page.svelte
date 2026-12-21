@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Select as SelectPrimitive } from 'bits-ui';
 	import { appName } from '#lib/shared.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
@@ -11,19 +11,29 @@
 	import * as Select from '#lib/components/ui/select/index.ts';
 	import ServerConfigVersionSelect from '#lib/components/ServerConfigVersionSelect.svelte';
 	import ShipBuilderArcViews from '#lib/components/ShipBuilderArcViews.svelte';
+	import ShipBuilderSavedBuilds from '#lib/components/ShipBuilderSavedBuilds.svelte';
 	import { GUN_DIAGRAM_COLORS } from '#lib/components/ShipGunArcDiagram.svelte';
 	import {
 		createDefaultShipBuild,
 		createEmptyCrewPreset,
+		createSavedBuildEntry,
 		decodeShipBuild,
 		encodeShipBuild,
 		formatGunSize,
 		hasPveSelection,
 		MAX_BUILD_DESCRIPTION_LENGTH,
 		MAX_BUILD_NAME_LENGTH,
+		mergeSavedBuilds,
+		OG_DESCRIPTION_APPROX_MAX_CHARS,
+		OG_TITLE_MAX_CHARS,
+		parseSavedBuildsJson,
 		sanitizeShipBuild,
+		SAVED_BUILDS_STORAGE_KEY,
+		willDescriptionFitInEmbed,
+		willTitleFitInEmbed,
 		type BuildMode,
 		type CrewRole,
+		type SavedShipBuild,
 		type ShipBuildState,
 	} from '#lib/ship-builder.ts';
 
@@ -87,10 +97,108 @@
 	let build = $state<ShipBuildState>(untrack(() => resolveBuildFromUrl()));
 	let highlightedSlot = $state<string | null>(null);
 	let copied = $state(false);
+	let savedBuildsOpen = $state(false);
 	let pvpDisabledNotice = $state(false);
+	let savedBuilds = $state<SavedShipBuild[]>([]);
+	let savedStatus = $state<string | null>(null);
 	let urlDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastSyncedVersionId = untrack(() => data.serverConfig.selectedVersion?.id ?? null);
 	let lastSyncedB = untrack(() => page.url.searchParams.get('b') ?? '');
+
+	onMount(() => {
+		try {
+			savedBuilds = parseSavedBuildsJson(localStorage.getItem(SAVED_BUILDS_STORAGE_KEY));
+		} catch {
+			savedBuilds = [];
+		}
+	});
+
+	function persistSavedBuilds(next: SavedShipBuild[]) {
+		savedBuilds = next;
+		try {
+			localStorage.setItem(SAVED_BUILDS_STORAGE_KEY, JSON.stringify(next));
+		} catch {
+			savedStatus = 'Could not save to browser local storage.';
+		}
+	}
+
+	let shipNameById = $derived(new Map(data.ships.map((s) => [s.id, s.nameEn])));
+
+	function buildSavedShareUrl(entry: SavedShipBuild): string {
+		const params = new URLSearchParams();
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		if (entry.versionId !== null && entry.versionId !== latestVersionId) {
+			params.set('v', String(entry.versionId));
+		}
+		params.set('b', entry.encoded);
+		return `${page.url.pathname}?${params.toString()}`;
+	}
+
+	function handleSaveCurrentBuild() {
+		if (!selectedShip) return;
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		const versionId =
+			selectedVersionId !== null && selectedVersionId !== latestVersionId
+				? selectedVersionId
+				: null;
+		const entry = createSavedBuildEntry(build, selectedShip.nameEn, versionId);
+		persistSavedBuilds([entry, ...savedBuilds]);
+		savedStatus = `Saved "${entry.name}".`;
+	}
+
+	function handleLoadSavedBuild(entry: SavedShipBuild) {
+		const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+		const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+		const targetVersionId = entry.versionId ?? latestVersionId;
+
+		savedBuildsOpen = false;
+		if (targetVersionId !== null && targetVersionId !== selectedVersionId) {
+			void goto(buildSavedShareUrl(entry));
+			return;
+		}
+
+		const decoded = decodeShipBuild(entry.encoded);
+		build = sanitizeShipBuild(
+			decoded,
+			data.ships,
+			data.guns,
+			data.classSkillSlots,
+			data.skillsByType,
+		);
+		highlightedSlot = null;
+		pvpDisabledNotice = false;
+		syncUrl(true);
+		savedStatus = `Loaded "${entry.name}".`;
+	}
+
+	function handleDeleteSavedBuild(id: string) {
+		const target = savedBuilds.find((b) => b.id === id);
+		persistSavedBuilds(savedBuilds.filter((b) => b.id !== id));
+		if (target) {
+			savedStatus = `Deleted "${target.name}".`;
+		}
+	}
+
+	async function handleCopySavedShareLink(entry: SavedShipBuild): Promise<boolean> {
+		const url = `${page.url.origin}${buildSavedShareUrl(entry)}`;
+		try {
+			await navigator.clipboard.writeText(url);
+			return true;
+		} catch {
+			savedStatus = 'Could not copy link to clipboard.';
+			return false;
+		}
+	}
+
+	function handleImportSavedBuilds(incoming: SavedShipBuild[]): {
+		added: number;
+		updated: number;
+	} {
+		const result = mergeSavedBuilds(savedBuilds, incoming);
+		persistSavedBuilds(result.merged);
+		return { added: result.added, updated: result.updated };
+	}
 
 	$effect(() => {
 		const nextVersionId = data.serverConfig.selectedVersion?.id ?? null;
@@ -148,6 +256,23 @@
 			pvpDisabledNotice = false;
 		}
 	});
+
+	let titleFitsInEmbed = $derived(willTitleFitInEmbed(build.name));
+	let descriptionFitsInEmbed = $derived(willDescriptionFitInEmbed(build.description));
+
+	function handleDescriptionKeydown(e: KeyboardEvent) {
+		if (e.key === 'Enter') {
+			e.preventDefault();
+		}
+	}
+
+	function handleDescriptionInput() {
+		const normalized = build.description.replace(/[\r\n]+/g, ' ').slice(0, MAX_BUILD_DESCRIPTION_LENGTH);
+		if (normalized !== build.description) {
+			build.description = normalized;
+		}
+		syncUrl(false);
+	}
 
 	let ogImageUrl = $derived.by(() => {
 		const params = new URLSearchParams();
@@ -338,6 +463,25 @@
 		return slotType;
 	}
 
+	function formatSlotTypeShort(slotType: string): string {
+		if (slotType === 'Helm') return 'Pilot';
+		if (slotType === 'Gun') return 'Gun';
+		if (slotType === 'Repair') return 'Eng';
+		if (slotType.startsWith('Special')) return 'PvE';
+		return slotType.slice(0, 3);
+	}
+
+	function getCrewSummaryText(slotTypes: string[], skills: Array<number | null>): string {
+		const names: string[] = [];
+		for (let i = 0; i < slotTypes.length; i++) {
+			const id = skills[i] ?? null;
+			if (id === null) continue;
+			const matched = (data.skillsByType[slotTypes[i]] ?? []).find((s) => s.id === id);
+			if (matched) names.push(matched.nameEn);
+		}
+		return names.length > 0 ? names.join(', ') : 'None';
+	}
+
 	function getSkillLabel(slotType: string, skillId: number | null): string {
 		if (skillId === null) return '— None —';
 		const list = data.skillsByType[slotType] ?? [];
@@ -429,6 +573,16 @@
 		<Button variant="default" size="sm" onclick={copyShareLink}>
 			{copied ? 'Copied!' : 'Copy Share Link'}
 		</Button>
+		<Button
+			variant="outline"
+			size="sm"
+			onclick={() => {
+				savedStatus = null;
+				savedBuildsOpen = true;
+			}}
+		>
+			Save / Load Build{savedBuilds.length > 0 ? ` (${savedBuilds.length})` : ''}
+		</Button>
 		<Button variant="outline" size="sm" onclick={handleReset}>Reset Build</Button>
 		{#if selectedShip}
 			<Button
@@ -452,12 +606,21 @@
 	{:else}
 		<div class="space-y-6">
 			<!-- Build Info & Ship / Gun Selection -->
-			<Card.Root class="p-4 gap-0">
+			<Card.Root class="gap-0 p-4">
 				<h2 class="mt-0! mb-3 text-xl font-semibold">Build & Loadout</h2>
-	
+
 				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 					<div>
-						<Label for="build-name">Ship / Build Name</Label>
+						<div class="flex items-baseline justify-between gap-2">
+							<Label for="build-name">Ship / Build Name</Label>
+							<span
+								class="text-xs tabular-nums {titleFitsInEmbed
+									? 'text-muted-foreground'
+									: 'font-medium text-amber-400'}"
+							>
+								{build.name.length} / {MAX_BUILD_NAME_LENGTH}
+							</span>
+						</div>
 						<Input
 							id="build-name"
 							type="text"
@@ -467,18 +630,38 @@
 							placeholder="e.g. Brawling Goldfish"
 							class="mt-1"
 						/>
+						{#if !titleFitsInEmbed}
+							<p class="mt-1 mb-0 text-xs text-amber-400" role="status">
+								Title exceeds {OG_TITLE_MAX_CHARS} characters and will be truncated in the embed image.
+							</p>
+						{/if}
 					</div>
 					<div>
-						<Label for="build-desc">Short Description</Label>
-						<Input
+						<div class="flex items-baseline justify-between gap-2">
+							<Label for="build-desc">Short Description</Label>
+							<span
+								class="text-xs tabular-nums {descriptionFitsInEmbed
+									? 'text-muted-foreground'
+									: 'font-medium text-amber-400'}"
+							>
+								{build.description.length} / {MAX_BUILD_DESCRIPTION_LENGTH}
+							</span>
+						</div>
+						<textarea
 							id="build-desc"
-							type="text"
+							rows="3"
 							maxlength={MAX_BUILD_DESCRIPTION_LENGTH}
 							bind:value={build.description}
-							oninput={() => syncUrl(false)}
+							onkeydown={handleDescriptionKeydown}
+							oninput={handleDescriptionInput}
 							placeholder="Optional notes, tactics, or target range..."
-							class="mt-1"
-						/>
+							class="mt-1 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs ring-offset-background transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+						></textarea>
+						{#if !descriptionFitsInEmbed}
+							<p class="mt-1 mb-0 text-xs text-amber-400" role="status">
+								Description won't fit on 2 lines (~{OG_DESCRIPTION_APPROX_MAX_CHARS} chars) and will be truncated in the embed image.
+							</p>
+						{/if}
 					</div>
 				</div>
 	
@@ -550,7 +733,7 @@
 				</div>
 	
 				<div class="mt-6 mb-2 flex flex-wrap items-center gap-3">
-					<h3 class="my-0! text-base font-semibold">Gun Slots ({selectedShip.gunSlots.length})</h3>
+					<h3 class="my-0! text-base font-semibold">Gun Loadout ({selectedShip.gunSlots.length})</h3>
 					{#if selectedShip.defaultGunLoadouts.length > 0}
 						<div class="ml-auto flex items-center gap-2">
 							<Label class="text-xs text-muted-foreground">Default Loadout:</Label>
@@ -580,15 +763,100 @@
 						</div>
 					{/if}
 				</div>
-				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+				<div class="flex flex-wrap items-center gap-3">
 					{#each selectedShip.gunSlots as slot, idx (slot.slot)}
 						{@const equipped = equippedGuns[idx] ?? null}
 						{@const gunIconSrc = getGunIcon(equipped?.id ?? null, slot.size)}
 						{@const options = gunsBySize.get(slot.size) ?? []}
 						{@const color = GUN_DIAGRAM_COLORS[idx % GUN_DIAGRAM_COLORS.length]}
+						{@const isHighlighted = highlightedSlot === slot.slot}
+						{@const sizeLabel = formatGunSize(slot.size)}
+						<Select.Root
+							type="single"
+							value={equipped ? String(equipped.id) : 'EMPTY'}
+							onValueChange={(val) => handleGunChange(idx, val)}
+						>
+							<SelectPrimitive.Trigger
+								class="relative flex h-22 w-22 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-24 sm:w-24 {equipped
+									? 'border-2 bg-[#170c0b]'
+									: 'border border-dashed border-muted-foreground/35 bg-muted/10 hover:bg-muted/25'} {isHighlighted
+									? 'ring-2 ring-goiyellow-header'
+									: ''}"
+								style={equipped ? `border-color: ${color};` : undefined}
+								title={`Slot ${idx + 1} (${sizeLabel}, ${formatFacing(slot.facingYaw)}): ${equipped ? equipped.nameEn : 'Click to select gun'}`}
+								aria-label={`Gun slot ${idx + 1} (${sizeLabel}): ${equipped ? equipped.nameEn : 'Empty'}`}
+								onmouseenter={() => (highlightedSlot = slot.slot)}
+								onmouseleave={() => {
+									if (highlightedSlot === slot.slot) highlightedSlot = null;
+								}}
+								onfocus={() => (highlightedSlot = slot.slot)}
+								onblur={() => {
+									if (highlightedSlot === slot.slot) highlightedSlot = null;
+								}}
+							>
+								{#if gunIconSrc}
+									<img
+										src={gunIconSrc}
+										alt=""
+										class="h-full w-full object-contain pointer-events-none"
+									/>
+								{:else}
+									<span class="text-xs font-medium text-muted-foreground">{sizeLabel}</span>
+								{/if}
+								<span
+									class="pointer-events-none absolute top-1 left-1 flex h-6 w-6 items-center justify-center rounded-full border border-white/90 text-xs font-bold text-white"
+									style:background-color={color}
+								>
+									{idx + 1}
+								</span>
+								{#if equipped}
+									<span
+										class="pointer-events-none absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[10px] font-semibold text-muted-foreground"
+									>
+										{slot.size === 'MEDIUM' ? 'H' : 'L'}
+									</span>
+								{/if}
+							</SelectPrimitive.Trigger>
+							<Select.Content>
+								<Select.Group>
+									<Select.Item value="EMPTY" label="— Empty —">— Empty —</Select.Item>
+									{#each options as gun (gun.id)}
+										{@const optionIcon = getGunIcon(gun.id, gun.size)}
+										<Select.Item
+											value={String(gun.id)}
+											label={gun.coopOnly ? `${gun.nameEn} (PvE)` : gun.nameEn}
+										>
+											<span class="flex items-center gap-2">
+												{#if optionIcon}
+													<img
+														src={optionIcon}
+														alt=""
+														class="h-6 w-6 shrink-0 rounded bg-[#170c0b] object-contain"
+													/>
+												{/if}
+												<span>{gun.nameEn}</span>
+												{#if gun.coopOnly}
+													<span class="text-xs text-muted-foreground">(PvE)</span>
+												{/if}
+												<span class="text-xs text-muted-foreground">({Math.round(gun.range)}m)</span>
+											</span>
+										</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/each}
+				</div>
+				<div
+					class="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 border-t border-border/50 pt-3 text-xs sm:grid-cols-2 lg:grid-cols-3"
+				>
+					{#each selectedShip.gunSlots as slot, idx (slot.slot)}
+						{@const equipped = equippedGuns[idx] ?? null}
+						{@const color = GUN_DIAGRAM_COLORS[idx % GUN_DIAGRAM_COLORS.length]}
 						<div
-							class="rounded border p-3 transition-colors {highlightedSlot === slot.slot
-								? 'border-goiyellow-header bg-muted/40'
+							class="flex items-center gap-1.5 rounded px-1 py-0.5 transition-colors {highlightedSlot ===
+							slot.slot
+								? 'bg-muted/40'
 								: ''}"
 							role="presentation"
 							onmouseenter={() => (highlightedSlot = slot.slot)}
@@ -596,69 +864,20 @@
 								if (highlightedSlot === slot.slot) highlightedSlot = null;
 							}}
 						>
-							<div class="mb-2 flex flex-wrap items-center gap-2">
-								<span
-									class="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white"
-									style:background-color={color}
-								>
-									{idx + 1}
-								</span>
-								<span class="font-mono text-xs">{slot.slot}</span>
-								<Badge variant="outline">{formatGunSize(slot.size)}</Badge>
-								<span class="ml-auto text-xs text-muted-foreground">
-									{formatFacing(slot.facingYaw)}
-								</span>
-							</div>
-
-							<div class="flex items-center gap-2">
-								{#if gunIconSrc}
-									<img
-										src={gunIconSrc}
-										alt=""
-										class="h-9 w-9 shrink-0 rounded border bg-muted/20 object-contain"
-									/>
-								{:else}
-									<div
-										class="h-9 w-9 shrink-0 rounded border border-dashed border-muted-foreground/30 bg-muted/10"
-										aria-hidden="true"
-									></div>
-								{/if}
-								<div class="min-w-0 flex-1">
-									<Select.Root
-										type="single"
-										value={equipped ? String(equipped.id) : 'EMPTY'}
-										onValueChange={(val) => handleGunChange(idx, val)}
-									>
-										<Select.Trigger class="w-full">
-											<span class="truncate">{equipped ? equipped.nameEn : '— Empty —'}</span>
-										</Select.Trigger>
-										<Select.Content>
-											<Select.Group>
-												<Select.Item value="EMPTY" label="— Empty —">— Empty —</Select.Item>
-												{#each options as gun (gun.id)}
-													<Select.Item value={String(gun.id)} label={gun.coopOnly ? `${gun.nameEn} (PvE)` : gun.nameEn}>
-														{gun.nameEn}
-														{#if gun.coopOnly}
-															<span class="ml-1 text-xs text-muted-foreground">(PvE)</span>
-														{/if}
-														<span class="ml-1 text-xs text-muted-foreground">
-															({Math.round(gun.range)}m)
-														</span>
-													</Select.Item>
-												{/each}
-											</Select.Group>
-										</Select.Content>
-									</Select.Root>
-								</div>
-							</div>
-	
-							{#if equipped}
-								<div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-									<span>Range: {formatNum(equipped.range, 0)}m</span>
-									<span>Yaw: {formatArcRange(equipped.minYaw, equipped.maxYaw)}</span>
-									<span>Pitch: {formatArcRange(equipped.minPitch, equipped.maxPitch)}</span>
-								</div>
-							{/if}
+							<span
+								class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+								style:background-color={color}
+							>
+								{idx + 1}
+							</span>
+							<span class="truncate font-medium {equipped ? '' : 'text-muted-foreground'}">
+								{equipped ? equipped.nameEn : 'Empty'}
+							</span>
+							<span class="shrink-0 text-muted-foreground">
+								({formatGunSize(slot.size)}, {formatFacing(slot.facingYaw)}{equipped
+									? `, ${formatNum(equipped.range, 0)}m`
+									: ''})
+							</span>
 						</div>
 					{/each}
 				</div>
@@ -675,85 +894,96 @@
 			</Card.Root>
 	
 			<!-- Crew Loadout Recommendations -->
-			<Card.Root class="p-4 gap-0">
+			<Card.Root class="gap-0 p-4">
 				<div class="mb-3 flex flex-wrap items-baseline gap-2">
 					<h2 class="my-0! text-xl font-semibold">Crew Loadout Recommendations</h2>
 				</div>
-	
-				<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+
+				<div class="space-y-1.5">
 					<!-- Pilot (Recommended) -->
-					<div class="rounded border p-3">
-						<div class="mb-3 flex items-center justify-between gap-2">
-							<h3 class="my-0! text-base font-semibold">Pilot</h3>
-							<Badge variant="outline">Recommended</Badge>
+					<div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted/15 px-3 py-2">
+						<div class="w-36 shrink-0 sm:w-44">
+							<div class="text-sm font-semibold">Pilot</div>
+							<div class="text-xs text-muted-foreground">Recommended</div>
 						</div>
-						<div class="space-y-2.5">
+						<div class="flex flex-wrap items-center gap-2">
 							{#each data.classSkillSlots.Pilot as slotType, sIdx}
 								{@const selectedSkillId = build.pilotSkills[sIdx] ?? null}
 								{@const iconSrc = getSkillIcon(selectedSkillId)}
 								{@const options = getSkillOptions(slotType)}
-								<div>
-									<div class="mb-1 text-xs text-muted-foreground">
-										Slot {sIdx + 1}: {formatSlotTypeLabel(slotType)}
-									</div>
-									<div class="flex items-center gap-2">
+								{@const skillLabel = getSkillLabel(slotType, selectedSkillId)}
+								<Select.Root
+									type="single"
+									value={selectedSkillId !== null ? String(selectedSkillId) : 'EMPTY'}
+									onValueChange={(val) => handlePilotSkillChange(sIdx, val)}
+								>
+									<SelectPrimitive.Trigger
+										class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-12 sm:w-12 {selectedSkillId !==
+										null
+											? 'border border-goiyellow-header/45 bg-[#1c1b18] hover:border-goiyellow-header/80'
+											: 'border border-dashed border-muted-foreground/35 bg-muted/10 hover:bg-muted/25'}"
+										title={`Slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
+										aria-label={`Pilot slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
+									>
 										{#if iconSrc}
 											<img
 												src={iconSrc}
 												alt=""
-												class="h-9 w-9 shrink-0 rounded border bg-muted/20 object-contain"
+												class="pointer-events-none h-8 w-8 object-contain sm:h-9 sm:w-9"
 											/>
 										{:else}
-											<div
-												class="h-9 w-9 shrink-0 rounded border border-dashed border-muted-foreground/30 bg-muted/10"
-												aria-hidden="true"
-											></div>
+											<span class="text-[10px] font-medium text-muted-foreground">
+												{formatSlotTypeShort(slotType)}
+											</span>
 										{/if}
-										<div class="min-w-0 flex-1">
-											<Select.Root
-												type="single"
-												value={selectedSkillId !== null ? String(selectedSkillId) : 'EMPTY'}
-												onValueChange={(val) => handlePilotSkillChange(sIdx, val)}
-											>
-												<Select.Trigger class="w-full text-xs">
-													<span class="truncate">{getSkillLabel(slotType, selectedSkillId)}</span>
-												</Select.Trigger>
-												<Select.Content>
-													<Select.Group>
-														<Select.Item value="EMPTY" label="— None —">— None —</Select.Item>
-														{#each options as skill (skill.id)}
-															<Select.Item
-																value={String(skill.id)}
-																label={skill.coopOnly ? `${skill.nameEn} (PvE)` : skill.nameEn}
-															>
-																{skill.nameEn}
-																{#if skill.coopOnly}
-																	<span class="ml-1 text-xs text-muted-foreground">(PvE)</span>
-																{/if}
-															</Select.Item>
-														{/each}
-													</Select.Group>
-												</Select.Content>
-											</Select.Root>
-										</div>
-									</div>
-								</div>
+									</SelectPrimitive.Trigger>
+									<Select.Content>
+										<Select.Group>
+											<Select.Item value="EMPTY" label="— None —">— None —</Select.Item>
+											{#each options as skill (skill.id)}
+												{@const optionIcon = getSkillIcon(skill.id)}
+												<Select.Item
+													value={String(skill.id)}
+													label={skill.coopOnly ? `${skill.nameEn} (PvE)` : skill.nameEn}
+												>
+													<span class="flex items-center gap-2">
+														{#if optionIcon}
+															<img
+																src={optionIcon}
+																alt=""
+																class="h-5 w-5 shrink-0 object-contain"
+															/>
+														{/if}
+														<span>{skill.nameEn}</span>
+														{#if skill.coopOnly}
+															<span class="text-xs text-muted-foreground">(PvE)</span>
+														{/if}
+													</span>
+												</Select.Item>
+											{/each}
+										</Select.Group>
+									</Select.Content>
+								</Select.Root>
 							{/each}
 						</div>
 					</div>
-	
+
 					<!-- 3 Crew Recommendation Presets -->
 					{#each build.crew as preset, cIdx}
 						{@const slotTypes = data.classSkillSlots[preset.role] ?? []}
-						<div class="rounded border p-3">
-							<div class="mb-3 flex items-center justify-between gap-2">
-								<h3 class="my-0! text-base font-semibold">Crew {cIdx + 1}</h3>
+						<div
+							class="flex flex-wrap items-center gap-3 rounded-lg px-3 py-2 {cIdx % 2 === 1
+								? 'bg-muted/15'
+								: ''}"
+						>
+							<div class="flex w-36 shrink-0 items-center gap-2 sm:w-44">
+								<span class="text-sm font-semibold whitespace-nowrap">Crew {cIdx + 1}</span>
 								<Select.Root
 									type="single"
 									value={preset.role}
 									onValueChange={(val) => handleCrewRoleChange(cIdx, val)}
 								>
-									<Select.Trigger class="h-8 w-32 text-xs">
+									<Select.Trigger class="h-8 w-28 text-xs">
 										{preset.role}
 									</Select.Trigger>
 									<Select.Content>
@@ -764,59 +994,84 @@
 									</Select.Content>
 								</Select.Root>
 							</div>
-							<div class="space-y-2.5">
+							<div class="flex flex-wrap items-center gap-2">
 								{#each slotTypes as slotType, sIdx}
 									{@const selectedSkillId = preset.skills[sIdx] ?? null}
 									{@const iconSrc = getSkillIcon(selectedSkillId)}
 									{@const options = getSkillOptions(slotType)}
-									<div>
-										<div class="mb-1 text-xs text-muted-foreground">
-											Slot {sIdx + 1}: {formatSlotTypeLabel(slotType)}
-										</div>
-										<div class="flex items-center gap-2">
+									{@const skillLabel = getSkillLabel(slotType, selectedSkillId)}
+									<Select.Root
+										type="single"
+										value={selectedSkillId !== null ? String(selectedSkillId) : 'EMPTY'}
+										onValueChange={(val) => handleCrewSkillChange(cIdx, sIdx, val)}
+									>
+										<SelectPrimitive.Trigger
+											class="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-12 sm:w-12 {selectedSkillId !==
+											null
+												? 'border border-goiyellow-header/45 bg-[#1c1b18] hover:border-goiyellow-header/80'
+												: 'border border-dashed border-muted-foreground/35 bg-muted/10 hover:bg-muted/25'}"
+											title={`Slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
+											aria-label={`Crew ${cIdx + 1} slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
+										>
 											{#if iconSrc}
 												<img
 													src={iconSrc}
 													alt=""
-													class="h-9 w-9 shrink-0 rounded border bg-muted/20 object-contain"
+													class="pointer-events-none h-8 w-8 object-contain sm:h-9 sm:w-9"
 												/>
 											{:else}
-												<div
-													class="h-9 w-9 shrink-0 rounded border border-dashed border-muted-foreground/30 bg-muted/10"
-													aria-hidden="true"
-												></div>
+												<span class="text-[10px] font-medium text-muted-foreground">
+													{formatSlotTypeShort(slotType)}
+												</span>
 											{/if}
-											<div class="min-w-0 flex-1">
-												<Select.Root
-													type="single"
-													value={selectedSkillId !== null ? String(selectedSkillId) : 'EMPTY'}
-													onValueChange={(val) => handleCrewSkillChange(cIdx, sIdx, val)}
-												>
-													<Select.Trigger class="w-full text-xs">
-														<span class="truncate">{getSkillLabel(slotType, selectedSkillId)}</span>
-													</Select.Trigger>
-													<Select.Content>
-														<Select.Group>
-															<Select.Item value="EMPTY" label="— None —">— None —</Select.Item>
-															{#each options as skill (skill.id)}
-																<Select.Item
-																	value={String(skill.id)}
-																	label={skill.coopOnly ? `${skill.nameEn} (PvE)` : skill.nameEn}
-																>
-																	{skill.nameEn}
-																	{#if skill.coopOnly}
-																		<span class="ml-1 text-xs text-muted-foreground">(PvE)</span>
-																	{/if}
-																</Select.Item>
-															{/each}
-														</Select.Group>
-													</Select.Content>
-												</Select.Root>
-											</div>
-										</div>
-									</div>
+										</SelectPrimitive.Trigger>
+										<Select.Content>
+											<Select.Group>
+												<Select.Item value="EMPTY" label="— None —">— None —</Select.Item>
+												{#each options as skill (skill.id)}
+													{@const optionIcon = getSkillIcon(skill.id)}
+													<Select.Item
+														value={String(skill.id)}
+														label={skill.coopOnly ? `${skill.nameEn} (PvE)` : skill.nameEn}
+													>
+														<span class="flex items-center gap-2">
+															{#if optionIcon}
+																<img
+																	src={optionIcon}
+																	alt=""
+																	class="h-5 w-5 shrink-0 object-contain"
+																/>
+															{/if}
+															<span>{skill.nameEn}</span>
+															{#if skill.coopOnly}
+																<span class="text-xs text-muted-foreground">(PvE)</span>
+															{/if}
+														</span>
+													</Select.Item>
+												{/each}
+											</Select.Group>
+										</Select.Content>
+									</Select.Root>
 								{/each}
 							</div>
+						</div>
+					{/each}
+				</div>
+
+				<div class="mt-3 space-y-1 border-t border-border/50 pt-3 text-xs">
+					<div class="flex flex-wrap gap-x-2">
+						<span class="w-40 shrink-0 font-semibold">Pilot (Recommended)</span>
+						<span class="text-muted-foreground">
+							{getCrewSummaryText(data.classSkillSlots.Pilot, build.pilotSkills)}
+						</span>
+					</div>
+					{#each build.crew as preset, cIdx}
+						{@const slotTypes = data.classSkillSlots[preset.role] ?? []}
+						<div class="flex flex-wrap gap-x-2">
+							<span class="w-40 shrink-0 font-semibold">Crew {cIdx + 1} ({preset.role})</span>
+							<span class="text-muted-foreground">
+								{getCrewSummaryText(slotTypes, preset.skills)}
+							</span>
 						</div>
 					{/each}
 				</div>
@@ -1000,3 +1255,16 @@
 		</div>
 	{/if}
 </div>
+
+<ShipBuilderSavedBuilds
+	bind:open={savedBuildsOpen}
+	{savedBuilds}
+	{shipNameById}
+	canSave={selectedShip !== null}
+	onSave={handleSaveCurrentBuild}
+	onLoad={handleLoadSavedBuild}
+	onDelete={handleDeleteSavedBuild}
+	onCopyLink={handleCopySavedShareLink}
+	onImport={handleImportSavedBuilds}
+	externalStatus={savedStatus}
+/>

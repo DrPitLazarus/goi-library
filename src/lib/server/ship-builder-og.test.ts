@@ -119,6 +119,7 @@ describe('buildShipBuilderOgSvg', () => {
 		expect(svg).toContain(`height="${OG_HEIGHT}"`);
 		expect(svg).toContain('>PvE<');
 		expect(svg).toContain('#2F617F');
+		expect(svg).not.toContain('width="12" height="590"');
 		expect(svg).toContain('>GOLDFISH<');
 		expect(svg).not.toContain('>Goldfish<');
 		expect(svg).toContain('A &lt; B &amp; &quot;C&quot;');

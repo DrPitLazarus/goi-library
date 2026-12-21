@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
 	computeSideViewReaches,
+	createSavedBuildEntry,
 	decodeShipBuild,
 	DEFAULT_CLASS_SKILL_SLOTS,
 	encodeShipBuild,
 	formatGunSize,
+	mergeSavedBuilds,
+	parseBuildsImportText,
+	parseSavedBuildsJson,
 	sanitizeShipBuild,
+	serializeSavedBuildsExport,
 	sortSkillSlots,
+	willDescriptionFitInEmbed,
+	willTitleFitInEmbed,
 	type ShipBuilderGun,
 	type ShipBuilderShipLike,
 	type ShipBuilderSkill,
@@ -290,5 +297,111 @@ describe('sortSkillSlots', () => {
 		expect(
 			sortSkillSlots(['Gun', 'Gun', 'Gun', 'Helm', 'Repair', 'SpecialGunner', 'Repair']),
 		).toEqual(['Helm', 'Gun', 'Gun', 'Gun', 'Repair', 'Repair', 'SpecialGunner']);
+	});
+});
+
+describe('embed-fit helpers', () => {
+	it('checks whether title fits within the single-line embed limit', () => {
+		expect(willTitleFitInEmbed('')).toBe(true);
+		expect(willTitleFitInEmbed('a'.repeat(42))).toBe(true);
+		expect(willTitleFitInEmbed('a'.repeat(43))).toBe(false);
+		expect(willTitleFitInEmbed(`  ${'a'.repeat(20)}   ${'b'.repeat(20)}  `)).toBe(true);
+	});
+
+	it('checks whether description fits on 2 embed lines without truncation', () => {
+		expect(willDescriptionFitInEmbed('')).toBe(true);
+		expect(
+			willDescriptionFitInEmbed(
+				'Close-range armor shred into explosive finish. Keep starboard broadside angled.',
+			),
+		).toBe(true);
+		expect(
+			willDescriptionFitInEmbed(
+				'word '.repeat(35).trim(),
+			),
+		).toBe(false);
+		expect(willDescriptionFitInEmbed('x'.repeat(70))).toBe(false);
+	});
+});
+
+describe('saved builds helpers', () => {
+	const shipNames = new Map([[11, 'Goldfish']]);
+	const sampleBuild: ShipBuildState = {
+		shipId: 11,
+		mode: 'pve',
+		guns: [1660, 171, null],
+		name: 'Test PvE Goldfish',
+		description: 'Notes',
+		pilotSkills: [10, null, null, null, 0, null],
+		crew: [
+			{ role: 'Gunner', skills: [null, null, null, null, null, null, null] },
+			{ role: 'Engineer', skills: [null, null, null, null, null, null] },
+			{ role: 'Engineer', skills: [null, null, null, null, null, null] },
+		],
+	};
+
+	it('creates, serializes, and parses exported saved builds', () => {
+		const entry = createSavedBuildEntry(
+			sampleBuild,
+			'Goldfish',
+			5,
+			new Date('2026-12-21T12:00:00.000Z'),
+		);
+		expect(entry.name).toBe('Test PvE Goldfish');
+		expect(entry.mode).toBe('pve');
+		expect(entry.versionId).toBe(5);
+		expect(entry.savedAt).toBe('2026-12-21T12:00:00.000Z');
+
+		const json = serializeSavedBuildsExport([entry], new Date('2026-12-21T12:05:00.000Z'));
+		const parsed = parseSavedBuildsJson(json);
+		expect(parsed).toEqual([entry]);
+		expect(parseSavedBuildsJson('not-json')).toEqual([]);
+	});
+
+	it('imports exported JSON, share URLs, and raw build codes', () => {
+		const encoded = encodeShipBuild(sampleBuild);
+
+		const fromUrl = parseBuildsImportText(
+			`https://example.com/ship-builder?v=7&b=${encoded}`,
+			shipNames,
+			new Date('2026-12-21T13:00:00.000Z'),
+		);
+		expect(fromUrl.error).toBeNull();
+		expect(fromUrl.builds).toHaveLength(1);
+		expect(fromUrl.builds[0].name).toBe('Test PvE Goldfish');
+		expect(fromUrl.builds[0].versionId).toBe(7);
+		expect(fromUrl.builds[0].mode).toBe('pve');
+
+		const fromRaw = parseBuildsImportText(encoded, shipNames);
+		expect(fromRaw.error).toBeNull();
+		expect(fromRaw.builds).toHaveLength(1);
+		expect(fromRaw.builds[0].versionId).toBeNull();
+
+		const bad = parseBuildsImportText('!!!not-a-build!!!', shipNames);
+		expect(bad.builds).toEqual([]);
+		expect(bad.error).not.toBeNull();
+	});
+
+	it('merges saved builds by id and sorts newest first', () => {
+		const older = {
+			...createSavedBuildEntry(sampleBuild, 'Goldfish', null, new Date('2026-12-20T00:00:00.000Z')),
+			id: 'a',
+			name: 'Old',
+		};
+		const updatedA = {
+			...older,
+			name: 'Updated A',
+			savedAt: '2026-12-21T10:00:00.000Z',
+		};
+		const newer = {
+			...createSavedBuildEntry(sampleBuild, 'Goldfish', null, new Date('2026-12-21T12:00:00.000Z')),
+			id: 'b',
+			name: 'Newer',
+		};
+
+		const res = mergeSavedBuilds([older], [updatedA, newer]);
+		expect(res.added).toBe(1);
+		expect(res.updated).toBe(1);
+		expect(res.merged.map((b) => b.name)).toEqual(['Newer', 'Updated A']);
 	});
 });

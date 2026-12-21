@@ -4,6 +4,67 @@ export type BuildMode = 'pvp' | 'pve';
 
 export const MAX_BUILD_NAME_LENGTH = 80;
 export const MAX_BUILD_DESCRIPTION_LENGTH = 280;
+export const OG_TITLE_MAX_CHARS = 42;
+export const OG_DESCRIPTION_MAX_CHARS_PER_LINE = 66;
+export const OG_DESCRIPTION_MAX_LINES = 2;
+export const OG_DESCRIPTION_APPROX_MAX_CHARS =
+	OG_DESCRIPTION_MAX_CHARS_PER_LINE * OG_DESCRIPTION_MAX_LINES;
+
+export function truncateEmbedText(str: string, maxLen: number): string {
+	const cleaned = str.replace(/\s+/g, ' ').trim();
+	if (cleaned.length <= maxLen) return cleaned;
+	return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+export function wrapEmbedLines(
+	text: string,
+	maxCharsPerLine: number,
+	maxLines: number,
+): { lines: string[]; truncated: boolean } {
+	const cleaned = text.replace(/\s+/g, ' ').trim();
+	if (!cleaned) return { lines: [], truncated: false };
+	const words = cleaned.split(' ');
+	const lines: string[] = [];
+	let current = '';
+	let truncated = false;
+
+	for (const word of words) {
+		const candidate = current ? `${current} ${word}` : word;
+		if (candidate.length <= maxCharsPerLine) {
+			current = candidate;
+		} else {
+			if (current) {
+				lines.push(current);
+				if (lines.length === maxLines) {
+					lines[maxLines - 1] = truncateEmbedText(
+						`${lines[maxLines - 1]} ${word}`,
+						maxCharsPerLine,
+					);
+					return { lines, truncated: true };
+				}
+			}
+			if (word.length > maxCharsPerLine) {
+				current = truncateEmbedText(word, maxCharsPerLine);
+				truncated = true;
+			} else {
+				current = word;
+			}
+		}
+	}
+	if (current && lines.length < maxLines) {
+		lines.push(current);
+	}
+	return { lines, truncated };
+}
+
+export function willTitleFitInEmbed(name: string): boolean {
+	return name.replace(/\s+/g, ' ').trim().length <= OG_TITLE_MAX_CHARS;
+}
+
+export function willDescriptionFitInEmbed(description: string): boolean {
+	return !wrapEmbedLines(description, OG_DESCRIPTION_MAX_CHARS_PER_LINE, OG_DESCRIPTION_MAX_LINES)
+		.truncated;
+}
 
 export const DEFAULT_CREW_ROLES: [CrewRole, CrewRole, CrewRole] = [
 	'Gunner',
@@ -435,4 +496,233 @@ export function computeSideViewReaches(
 
 	const clean = (n: number) => (n < 1e-9 ? 0 : Math.min(1, n));
 	return { forwardReach: clean(forwardReach), aftReach: clean(aftReach) };
+}
+
+export const SAVED_BUILDS_STORAGE_KEY = 'goi-library:ship-builds:v1';
+export const SAVED_BUILDS_EXPORT_VERSION = 1;
+
+export interface SavedShipBuild {
+	id: string;
+	name: string;
+	shipId: number;
+	mode: BuildMode;
+	encoded: string;
+	versionId: number | null;
+	savedAt: string;
+}
+
+interface SavedBuildsExportEnvelope {
+	version: number;
+	exportedAt: string;
+	builds: SavedShipBuild[];
+}
+
+function createSavedBuildId(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return crypto.randomUUID();
+	}
+	return `build-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function normalizeSavedBuild(raw: unknown): SavedShipBuild | null {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const rec = raw as Record<string, unknown>;
+	if (typeof rec.encoded !== 'string' || !rec.encoded.trim()) return null;
+
+	const decoded = decodeShipBuild(rec.encoded.trim());
+	if (!decoded || typeof decoded.shipId !== 'number' || decoded.shipId <= 0) return null;
+
+	const id =
+		typeof rec.id === 'string' && rec.id.trim().length > 0 ? rec.id.trim() : createSavedBuildId();
+	const rawName = typeof rec.name === 'string' ? rec.name.trim() : (decoded.name?.trim() ?? '');
+	const name = (rawName || `Ship #${decoded.shipId} Build`).slice(0, MAX_BUILD_NAME_LENGTH);
+	const mode: BuildMode =
+		rec.mode === 'pve' || rec.mode === 'pvp'
+			? rec.mode
+			: decoded.mode === 'pve'
+				? 'pve'
+				: 'pvp';
+	const versionId =
+		typeof rec.versionId === 'number' && Number.isInteger(rec.versionId) && rec.versionId > 0
+			? rec.versionId
+			: null;
+	const parsedDate =
+		typeof rec.savedAt === 'string' && !Number.isNaN(Date.parse(rec.savedAt))
+			? new Date(rec.savedAt).toISOString()
+			: new Date().toISOString();
+
+	return {
+		id,
+		name,
+		shipId: decoded.shipId,
+		mode,
+		encoded: rec.encoded.trim(),
+		versionId,
+		savedAt: parsedDate,
+	};
+}
+
+function sortSavedBuilds(builds: SavedShipBuild[]): SavedShipBuild[] {
+	return [...builds].sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt));
+}
+
+export function createSavedBuildEntry(
+	state: ShipBuildState,
+	shipName: string,
+	versionId: number | null,
+	now = new Date(),
+): SavedShipBuild {
+	const name = (state.name.trim() || `${shipName} Build`).slice(0, MAX_BUILD_NAME_LENGTH);
+	return {
+		id: createSavedBuildId(),
+		name,
+		shipId: state.shipId,
+		mode: state.mode,
+		encoded: encodeShipBuild(state),
+		versionId,
+		savedAt: now.toISOString(),
+	};
+}
+
+export function parseSavedBuildsJson(raw: string | null | undefined): SavedShipBuild[] {
+	if (!raw || !raw.trim()) return [];
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return [];
+	}
+
+	let candidates: unknown[] = [];
+	if (Array.isArray(parsed)) {
+		candidates = parsed;
+	} else if (parsed && typeof parsed === 'object') {
+		const obj = parsed as Record<string, unknown>;
+		if (Array.isArray(obj.builds)) {
+			candidates = obj.builds;
+		} else if (typeof obj.encoded === 'string') {
+			candidates = [obj];
+		}
+	}
+
+	const byId = new Map<string, SavedShipBuild>();
+	for (const item of candidates) {
+		const normalized = normalizeSavedBuild(item);
+		if (!normalized) continue;
+		const existing = byId.get(normalized.id);
+		if (!existing || Date.parse(normalized.savedAt) >= Date.parse(existing.savedAt)) {
+			byId.set(normalized.id, normalized);
+		}
+	}
+
+	return sortSavedBuilds(Array.from(byId.values()));
+}
+
+export function serializeSavedBuildsExport(
+	builds: SavedShipBuild[],
+	now = new Date(),
+): string {
+	const payload: SavedBuildsExportEnvelope = {
+		version: SAVED_BUILDS_EXPORT_VERSION,
+		exportedAt: now.toISOString(),
+		builds: sortSavedBuilds(builds),
+	};
+	return JSON.stringify(payload, null, 2);
+}
+
+export function parseBuildsImportText(
+	raw: string,
+	shipNameById: Map<number, string>,
+	now = new Date(),
+): { builds: SavedShipBuild[]; error: string | null } {
+	const trimmed = raw.trim();
+	if (!trimmed) {
+		return { builds: [], error: 'Paste exported JSON, a share link, or a build code first.' };
+	}
+
+	// 1. Try JSON export (envelope, array, or single saved build object)
+	if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+		const parsed = parseSavedBuildsJson(trimmed);
+		if (parsed.length > 0) {
+			return { builds: parsed, error: null };
+		}
+		return { builds: [], error: 'No valid builds found in the JSON input.' };
+	}
+
+	// 2. Try extracting ?b=... (and optional ?v=...) from a share URL or query string
+	let encoded = trimmed;
+	let versionId: number | null = null;
+	if (trimmed.includes('b=')) {
+		try {
+			const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+				? new URL(trimmed)
+				: new URL(trimmed.startsWith('?') ? `http://localhost/${trimmed}` : `http://localhost${trimmed.startsWith('/') ? '' : '/'}${trimmed}`);
+			const bParam = url.searchParams.get('b');
+			if (bParam) {
+				encoded = bParam;
+				const vParam = Number(url.searchParams.get('v'));
+				if (Number.isInteger(vParam) && vParam > 0) {
+					versionId = vParam;
+				}
+			}
+		} catch {
+			// Fall through to raw build code parsing
+		}
+	}
+
+	// 3. Try raw ?b= base64url code
+	const decoded = decodeShipBuild(encoded);
+	if (!decoded || typeof decoded.shipId !== 'number' || decoded.shipId <= 0) {
+		return {
+			builds: [],
+			error: 'Could not parse input. Provide exported JSON, a Ship Builder link, or a valid build code.',
+		};
+	}
+
+	const fallbackShipName = shipNameById.get(decoded.shipId) ?? `Ship #${decoded.shipId}`;
+	const name = (decoded.name?.trim() || `${fallbackShipName} Build`).slice(
+		0,
+		MAX_BUILD_NAME_LENGTH,
+	);
+	return {
+		builds: [
+			{
+				id: createSavedBuildId(),
+				name,
+				shipId: decoded.shipId,
+				mode: decoded.mode === 'pve' ? 'pve' : 'pvp',
+				encoded,
+				versionId,
+				savedAt: now.toISOString(),
+			},
+		],
+		error: null,
+	};
+}
+
+export function mergeSavedBuilds(
+	existing: SavedShipBuild[],
+	incoming: SavedShipBuild[],
+): { merged: SavedShipBuild[]; added: number; updated: number } {
+	const byId = new Map<string, SavedShipBuild>();
+	for (const item of existing) {
+		byId.set(item.id, item);
+	}
+
+	let added = 0;
+	let updated = 0;
+	for (const item of incoming) {
+		if (byId.has(item.id)) {
+			updated++;
+		} else {
+			added++;
+		}
+		byId.set(item.id, item);
+	}
+
+	return {
+		merged: sortSavedBuilds(Array.from(byId.values())),
+		added,
+		updated,
+	};
 }

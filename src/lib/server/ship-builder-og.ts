@@ -1,6 +1,11 @@
 import { deflateSync } from 'node:zlib';
 import {
 	DEFAULT_CLASS_SKILL_SLOTS,
+	OG_DESCRIPTION_MAX_CHARS_PER_LINE,
+	OG_DESCRIPTION_MAX_LINES,
+	OG_TITLE_MAX_CHARS,
+	truncateEmbedText,
+	wrapEmbedLines,
 	type AvatarClass,
 	type ShipBuilderGun,
 	type ShipBuildState,
@@ -172,40 +177,6 @@ function escapeXml(str: string): string {
 		.replaceAll("'", '&apos;');
 }
 
-function truncateText(str: string, maxLen: number): string {
-	const cleaned = str.replace(/\s+/g, ' ').trim();
-	if (cleaned.length <= maxLen) return cleaned;
-	return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
-}
-
-function wrapLines(text: string, maxCharsPerLine: number, maxLines: number): string[] {
-	const cleaned = text.replace(/\s+/g, ' ').trim();
-	if (!cleaned) return [];
-	const words = cleaned.split(' ');
-	const lines: string[] = [];
-	let current = '';
-
-	for (const word of words) {
-		const candidate = current ? `${current} ${word}` : word;
-		if (candidate.length <= maxCharsPerLine) {
-			current = candidate;
-		} else {
-			if (current) {
-				lines.push(current);
-				if (lines.length === maxLines) {
-					lines[maxLines - 1] = truncateText(`${lines[maxLines - 1]} ${word}`, maxCharsPerLine);
-					return lines;
-				}
-			}
-			current = word.length > maxCharsPerLine ? truncateText(word, maxCharsPerLine) : word;
-		}
-	}
-	if (current && lines.length < maxLines) {
-		lines.push(current);
-	}
-	return lines;
-}
-
 function topDirVector(deg: number): { dx: number; dy: number } {
 	const rad = (deg * Math.PI) / 180;
 	return { dx: Math.sin(rad), dy: -Math.cos(rad) };
@@ -298,10 +269,17 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 	});
 
 	const rawTitle = build.name.trim() || `${ship.nameEn} Build`;
-	const titleText = rawTitle.length > 42 ? truncateText(rawTitle, 42) : rawTitle;
+	const titleText =
+		rawTitle.length > OG_TITLE_MAX_CHARS
+			? truncateEmbedText(rawTitle, OG_TITLE_MAX_CHARS)
+			: rawTitle;
 	const titleFontSize =
 		titleText.length <= 22 ? 44 : titleText.length <= 28 ? 38 : titleText.length <= 35 ? 32 : 28;
-	const descLines = wrapLines(build.description, 66, 2);
+	const descLines = wrapEmbedLines(
+		build.description,
+		OG_DESCRIPTION_MAX_CHARS_PER_LINE,
+		OG_DESCRIPTION_MAX_LINES,
+	).lines;
 
 	const shipLabel = ship.nameEn.toUpperCase();
 	const shipPillW = Math.max(150, Math.min(340, shipLabel.length * 16 + 44));
@@ -537,7 +515,6 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 
 	<rect x="0" y="0" width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="#0a0a0a" />
 	<rect x="20" y="20" width="${OG_WIDTH - 40}" height="${OG_HEIGHT - 40}" rx="16" fill="#121211" stroke="#2c2a24" stroke-width="2" />
-	<rect x="20" y="20" width="12" height="${OG_HEIGHT - 40}" rx="5" fill="${mode.fill}" />
 
 	<!-- Top-Left Pills: Mode + Ship Name -->
 	<rect x="52" y="44" width="102" height="42" rx="10" fill="${mode.fill}" stroke="${mode.border}" stroke-width="1.8" />
