@@ -137,6 +137,7 @@ describe('buildShipBuilderOgSvg', () => {
 		expect(svg).toContain('data:image/png;base64,SKILL10');
 		expect(svg).toContain('data:image/png;base64,SKILL20');
 		expect(svg).toContain('CREW RECOMMENDATIONS');
+		expect(svg).toContain('GUNS OF ICARUS LIBRARY - SHIP BUILDER');
 		expect(svg).toContain('>Captain<');
 		expect(svg).not.toContain('>Pilot<');
 		expect(svg).toContain('>Gunner 1<');

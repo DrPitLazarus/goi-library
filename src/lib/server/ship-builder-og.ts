@@ -541,6 +541,7 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 	<!-- Crew Recommendations (4 Compact Rows, Smaller Equipment Icons Only) -->
 	<text x="52" y="360" font-family="DejaVu Sans" font-size="11" font-weight="700" fill="#9a8d6c" letter-spacing="1.4">CREW RECOMMENDATIONS</text>
 	${crewRowsSvg}
+	<text x="52" y="596" font-family="DejaVu Sans" font-size="10" font-weight="700" fill="#7d735c" letter-spacing="1.3">GUNS OF ICARUS LIBRARY - SHIP BUILDER</text>
 
 	<!-- Right Column: Large Ship Portrait (No Label Underneath) -->
 	<circle cx="${rightCenterX}" cy="${shipY + SHIP_IMAGE_SIZE / 2}" r="108" fill="url(#ship-glow)" />
