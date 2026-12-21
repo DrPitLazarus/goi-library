@@ -11,8 +11,12 @@
 
 	let { data } = $props();
 
-	let categoryFilter = $derived<'all' | 'player' | 'npc'>(data.categoryFilter);
-	let searchQuery = $derived(data.searchFilter);
+	let categoryFilter = $derived.by<'all' | 'player' | 'npc'>(() => {
+		const raw = page.url.searchParams.get('category');
+		if (raw === 'player' || raw === 'npc') return raw;
+		return 'all';
+	});
+	let searchQuery = $derived(page.url.searchParams.get('q') ?? '');
 
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 

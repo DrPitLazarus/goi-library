@@ -109,6 +109,7 @@ export interface ShipModelGunSlotView {
 	size: string;
 	facingYaw: number;
 	positionX: number;
+	positionY: number;
 	positionZ: number;
 	damageResistance: number;
 }
@@ -152,6 +153,13 @@ export interface ShipModelPartView {
 	boxCount: number;
 }
 
+export interface ShipModelDefaultGunLoadout {
+	key: string;
+	gameType: string;
+	loadoutIndex: number;
+	guns: Record<string, number>;
+}
+
 export interface ShipModelView {
 	id: number;
 	name: string;
@@ -163,6 +171,7 @@ export interface ShipModelView {
 	crewLimit: number;
 	maxAltitude: number;
 	extentsX: number;
+	extentsY: number;
 	extentsZ: number;
 	massTonnes: number;
 	topSpeed: number;
@@ -177,6 +186,7 @@ export interface ShipModelView {
 	rebuildRequired: number;
 	engines: ShipModelEngineView[];
 	gunSlots: ShipModelGunSlotView[];
+	defaultGunLoadouts: ShipModelDefaultGunLoadout[];
 	guns: ShipModelGunView[];
 	parts: ShipModelPartView[];
 }
@@ -384,6 +394,7 @@ export async function getShipModelsForVersion(
 		const angularDrag = Number(base.AngularDrag ?? 0);
 		const verticalDrag = Number(base.VerticalDrag ?? 0);
 		const extX = Number(base.InertialBoundsExtents?.X ?? 0);
+		const extY = Number(base.InertialBoundsExtents?.Y ?? 0);
 		const extZ = Number(base.InertialBoundsExtents?.Z ?? 0);
 		const momentOfInertia = (hullWeight * (extX * extX + extZ * extZ)) / 5;
 
@@ -443,10 +454,39 @@ export async function getShipModelsForVersion(
 				size: slot.SlotSize ?? '',
 				facingYaw: normalizeYawDegrees(Number(slot.Orientation?.Y ?? 0)),
 				positionX: Number(slot.Position?.X ?? 0),
+				positionY: Number(slot.Position?.Y ?? 0),
 				positionZ: Number(slot.Position?.Z ?? 0),
 				damageResistance: Number(slot.DamageResistance ?? 0),
 			}))
 			.sort((a, b) => compareShipGunSlots(a.slot, a.size, b.slot, b.size, slots));
+
+		const gunSlotNameSet = new Set(gunSlots.map((gs) => gs.slot));
+		const rawDefaultGuns = Array.isArray(ship.DefaultGuns) ? ship.DefaultGuns : [];
+		const loadoutMap = new Map<string, ShipModelDefaultGunLoadout>();
+		for (const g of rawDefaultGuns) {
+			const slotName = g.Slot ?? '';
+			const gunId = Number(g.Gun?.Id ?? 0);
+			if (!slotName || !gunSlotNameSet.has(slotName) || gunId <= 0) continue;
+			const gameType = g.GameType || 'Default';
+			const loadoutIndex = Number(g.LoadoutIndex ?? 0);
+			const key = `${gameType}:${loadoutIndex}`;
+			let entry = loadoutMap.get(key);
+			if (!entry) {
+				entry = { key, gameType, loadoutIndex, guns: {} };
+				loadoutMap.set(key, entry);
+			}
+			entry.guns[slotName] = gunId;
+		}
+		const gameTypeRank = (gt: string) => (gt === 'Skirmish' ? 0 : gt === 'Coop' ? 1 : 2);
+		const defaultGunLoadouts = Array.from(loadoutMap.values())
+			.filter((entry) => Object.keys(entry.guns).length > 0)
+			.sort((a, b) => {
+				const rankDiff = gameTypeRank(a.gameType) - gameTypeRank(b.gameType);
+				if (rankDiff !== 0) return rankDiff;
+				const gtCmp = a.gameType.localeCompare(b.gameType);
+				if (gtCmp !== 0) return gtCmp;
+				return a.loadoutIndex - b.loadoutIndex;
+			});
 
 		let guns: ShipModelGunView[] = [];
 		if (!isPlayerShip) {
@@ -516,6 +556,7 @@ export async function getShipModelsForVersion(
 			crewLimit: Number(ship.CrewLimit ?? 0),
 			maxAltitude: Number(ship.MaxAltitude ?? 0),
 			extentsX: extX,
+			extentsY: extY,
 			extentsZ: extZ,
 			massTonnes,
 			topSpeed,
@@ -530,6 +571,7 @@ export async function getShipModelsForVersion(
 			rebuildRequired,
 			engines,
 			gunSlots,
+			defaultGunLoadouts,
 			guns,
 			parts,
 		};
