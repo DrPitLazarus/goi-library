@@ -122,7 +122,8 @@ describe('ship-builder URL codec', () => {
 			guns: [203, 171, null],
 			name: 'Brawler ★ Goldfish — 炎',
 			description: 'Close-range armor shred & Hwacha volley 🚀',
-			pilotSkills: [10, null, null, 20, 3, 50],
+			pilotRole: 'Gunner',
+			pilotSkills: [10, 20, null, null, 3, null, 58],
 			crew: [
 				{ role: 'Engineer', skills: [10, 20, 3, null, null, 62] },
 				{ role: 'Gunner', skills: [10, 20, null, null, 3, null, 58] },
@@ -144,6 +145,7 @@ describe('ship-builder URL codec', () => {
 			guns: [null, null, null],
 			name: '',
 			description: '',
+			pilotRole: 'Pilot',
 			pilotSkills: [null, null, null, null, 0, null],
 			crew: [
 				{ role: 'Engineer', skills: [null, null, 0, null, null, null] },
@@ -181,6 +183,7 @@ describe('ship-builder URL codec', () => {
 			guns: [null, null, null],
 			name: '',
 			description: '',
+			pilotRole: 'Pilot',
 			pilotSkills: [null, null, null, null, null, null],
 			crew: [
 				{ role: 'Gunner', skills: [null, null, null, null, null, null, null] },
@@ -194,6 +197,23 @@ describe('ship-builder URL codec', () => {
 });
 
 describe('sanitizeShipBuild', () => {
+	it('sanitizes captain role skills using the selected pilotRole', () => {
+		const sanitized = sanitizeShipBuild(
+			{
+				shipId: 11,
+				pilotRole: 'Engineer',
+				pilotSkills: [10, 20, 0, 3, null, 62],
+			},
+			MOCK_SHIPS,
+			MOCK_GUNS,
+			DEFAULT_CLASS_SKILL_SLOTS,
+			MOCK_SKILLS_BY_TYPE,
+		);
+		expect(sanitized.pilotRole).toBe('Engineer');
+		expect(sanitized.pilotSkills).toEqual([10, 20, 0, 3, null, 62]);
+		expect(sanitized.mode).toBe('pve');
+	});
+
 	it('auto-detects PvE mode when decoded mode is omitted and PvE gun or skill is selected', () => {
 		const withPveGun = sanitizeShipBuild(
 			{ shipId: 11, guns: [1660, null, null] },
@@ -332,6 +352,7 @@ describe('saved builds helpers', () => {
 		guns: [1660, 171, null],
 		name: 'Test PvE Goldfish',
 		description: 'Notes',
+		pilotRole: 'Pilot',
 		pilotSkills: [10, null, null, null, 0, null],
 		crew: [
 			{ role: 'Gunner', skills: [null, null, null, null, null, null, null] },

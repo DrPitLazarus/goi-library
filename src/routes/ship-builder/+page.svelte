@@ -31,6 +31,7 @@
 		SAVED_BUILDS_STORAGE_KEY,
 		willDescriptionFitInEmbed,
 		willTitleFitInEmbed,
+		type AvatarClass,
 		type BuildMode,
 		type CrewRole,
 		type SavedShipBuild,
@@ -72,6 +73,7 @@
 			guns: [...src.guns],
 			name: src.name,
 			description: src.description,
+			pilotRole: src.pilotRole,
 			pilotSkills: [...src.pilotSkills],
 			crew: [
 				{ role: src.crew[0].role, skills: [...src.crew[0].skills] },
@@ -248,6 +250,7 @@
 			gunsById,
 			data.classSkillSlots,
 			data.skillsByType,
+			build.pilotRole,
 		),
 	);
 
@@ -358,12 +361,20 @@
 		syncUrl(true);
 	}
 
+	function handlePilotRoleChange(val: string) {
+		if (val !== 'Pilot' && val !== 'Engineer' && val !== 'Gunner') return;
+		const role: AvatarClass = val;
+		build.pilotRole = role;
+		build.pilotSkills = (data.classSkillSlots[role] ?? []).map(() => null);
+		syncUrl(true);
+	}
+
 	function handlePilotSkillChange(slotIdx: number, val: string) {
 		const next = [...build.pilotSkills];
 		const skillId = val === 'EMPTY' ? null : Number(val);
 		next[slotIdx] = skillId;
 		build.pilotSkills = next;
-		if (isPveSkill(data.classSkillSlots.Pilot[slotIdx] ?? '', skillId)) {
+		if (isPveSkill((data.classSkillSlots[build.pilotRole] ?? [])[slotIdx] ?? '', skillId)) {
 			build.mode = 'pve';
 		}
 		syncUrl(true);
@@ -431,6 +442,26 @@
 		return Number(value.toFixed(decimals)).toLocaleString(undefined, {
 			maximumFractionDigits: decimals,
 		});
+	}
+
+	function getBalloonEhpInfo(
+		parts: (typeof data.ships)[number]['parts'],
+	): { ehp: number; drPct: number } | null {
+		const zeppelinParts = parts.filter((p) => p.type === 'ZEPPELIN');
+		if (zeppelinParts.length === 0) return null;
+
+		let rawHp = 0;
+		let ehp = 0;
+		for (const part of zeppelinParts) {
+			rawHp += part.maxHealth;
+			ehp +=
+				part.damageResistance > 0 && part.damageResistance < 1
+					? part.maxHealth / (1 - part.damageResistance)
+					: part.maxHealth;
+		}
+		const drPct = rawHp > 0 ? (1 - rawHp / ehp) * 100 : 0;
+		if (drPct <= 0.05) return null;
+		return { ehp, drPct };
 	}
 
 	function formatFacing(deg: number): string {
@@ -537,21 +568,23 @@
 </script>
 
 <svelte:head>
-	<meta name="description" content={data.og.description} />
-	<meta name="theme-color" content={data.og.themeColor} />
-	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content={appName} />
-	<meta property="og:title" content={data.og.title} />
-	<meta property="og:description" content={data.og.description} />
-	<meta property="og:url" content={page.url.href} />
-	<meta property="og:image" content={`${page.url.origin}${data.og.imagePath}`} />
-	<meta property="og:image:width" content="1200" />
-	<meta property="og:image:height" content="630" />
-	<meta property="og:image:type" content="image/png" />
-	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content={data.og.title} />
-	<meta name="twitter:description" content={data.og.description} />
-	<meta name="twitter:image" content={`${page.url.origin}${data.og.imagePath}`} />
+	{#if data.og}
+		<meta name="description" content={data.og.description} />
+		<meta name="theme-color" content={data.og.themeColor} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={appName} />
+		<meta property="og:title" content={data.og.title} />
+		<meta property="og:description" content={data.og.description} />
+		<meta property="og:url" content={page.url.href} />
+		<meta property="og:image" content={`${page.url.origin}${data.og.imagePath}`} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:type" content="image/png" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={data.og.title} />
+		<meta name="twitter:description" content={data.og.description} />
+		<meta name="twitter:image" content={`${page.url.origin}${data.og.imagePath}`} />
+	{/if}
 </svelte:head>
 
 <div class="flex flex-wrap items-center gap-3">
@@ -900,14 +933,29 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<!-- Pilot (Recommended) -->
+					<!-- Captain -->
 					<div class="flex flex-wrap items-center gap-3 rounded-lg bg-muted/15 px-3 py-2">
-						<div class="w-36 shrink-0 sm:w-44">
-							<div class="text-sm font-semibold">Pilot</div>
-							<div class="text-xs text-muted-foreground">Recommended</div>
+						<div class="flex w-40 shrink-0 items-center gap-2 sm:w-48">
+							<span class="text-sm font-semibold whitespace-nowrap">Captain</span>
+							<Select.Root
+								type="single"
+								value={build.pilotRole}
+								onValueChange={handlePilotRoleChange}
+							>
+								<Select.Trigger class="h-8 w-28 text-xs">
+									{build.pilotRole}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Group>
+										<Select.Item value="Pilot" label="Pilot">Pilot</Select.Item>
+										<Select.Item value="Gunner" label="Gunner">Gunner</Select.Item>
+										<Select.Item value="Engineer" label="Engineer">Engineer</Select.Item>
+									</Select.Group>
+								</Select.Content>
+							</Select.Root>
 						</div>
 						<div class="flex flex-wrap items-center gap-2">
-							{#each data.classSkillSlots.Pilot as slotType, sIdx}
+							{#each data.classSkillSlots[build.pilotRole] ?? [] as slotType, sIdx}
 								{@const selectedSkillId = build.pilotSkills[sIdx] ?? null}
 								{@const iconSrc = getSkillIcon(selectedSkillId)}
 								{@const options = getSkillOptions(slotType)}
@@ -923,7 +971,7 @@
 											? 'border border-goiyellow-header/45 bg-[#1c1b18] hover:border-goiyellow-header/80'
 											: 'border border-dashed border-muted-foreground/35 bg-muted/10 hover:bg-muted/25'}"
 										title={`Slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
-										aria-label={`Pilot slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
+										aria-label={`Captain slot ${sIdx + 1} (${formatSlotTypeLabel(slotType)}): ${skillLabel}`}
 									>
 										{#if iconSrc}
 											<img
@@ -976,7 +1024,7 @@
 								? 'bg-muted/15'
 								: ''}"
 						>
-							<div class="flex w-36 shrink-0 items-center gap-2 sm:w-44">
+							<div class="flex w-40 shrink-0 items-center gap-2 sm:w-48">
 								<span class="text-sm font-semibold whitespace-nowrap">Crew {cIdx + 1}</span>
 								<Select.Root
 									type="single"
@@ -1060,9 +1108,12 @@
 
 				<div class="mt-3 space-y-1 border-t border-border/50 pt-3 text-xs">
 					<div class="flex flex-wrap gap-x-2">
-						<span class="w-40 shrink-0 font-semibold">Pilot (Recommended)</span>
+						<span class="w-40 shrink-0 font-semibold">Captain ({build.pilotRole})</span>
 						<span class="text-muted-foreground">
-							{getCrewSummaryText(data.classSkillSlots.Pilot, build.pilotSkills)}
+							{getCrewSummaryText(
+								data.classSkillSlots[build.pilotRole] ?? [],
+								build.pilotSkills,
+							)}
 						</span>
 					</div>
 					{#each build.crew as preset, cIdx}
@@ -1121,10 +1172,6 @@
 								<td>Mass</td>
 								<td class="text-right">{formatNum(selectedShip.massTonnes, 2)} t</td>
 							</tr>
-							<tr>
-								<td>Crew Limit</td>
-								<td class="text-right">{selectedShip.crewLimit}</td>
-							</tr>
 						</tbody>
 					</table>
 	
@@ -1149,10 +1196,17 @@
 								<td class="text-right">{selectedShip.rebuildRequired}</td>
 							</tr>
 							{#if selectedShip.balloonHealth > 0}
+								{@const balloonEhp = getBalloonEhpInfo(selectedShip.parts)}
 								<tr>
 									<td>Balloon Health</td>
 									<td class="text-right">{formatNum(selectedShip.balloonHealth, 0)}</td>
 								</tr>
+								{#if balloonEhp}
+									<tr>
+										<td>Balloon EHP ({formatNum(balloonEhp.drPct, 0)}% DR)</td>
+										<td class="text-right">{formatNum(balloonEhp.ehp, 0)}</td>
+									</tr>
+								{/if}
 							{/if}
 						</tbody>
 					</table>

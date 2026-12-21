@@ -24,57 +24,71 @@ export const load = (async ({ url, setHeaders }) => {
 			};
 
 	const decoded = decodeShipBuild(url.searchParams.get('b'));
+	const hasValidBuild =
+		decoded !== null &&
+		typeof decoded.shipId === 'number' &&
+		ships.some((s) => s.id === decoded.shipId);
 	const initialBuild = sanitizeShipBuild(decoded, ships, guns, classSkillSlots, skillsByType);
-	const title = initialBuild.name ? `${initialBuild.name} - Ship Builder` : 'Ship Builder';
+	const title =
+		hasValidBuild && initialBuild.name ? `${initialBuild.name} - Ship Builder` : 'Ship Builder';
 
-	const matchedShip = ships.find((s) => s.id === initialBuild.shipId) ?? ships[0] ?? null;
-	const gunsById = new Map(guns.map((g) => [g.id, g]));
-	const equippedGunNames = matchedShip
-		? matchedShip.gunSlots
-				.map((_, idx) => {
-					const gunId = initialBuild.guns[idx] ?? null;
-					return gunId !== null ? (gunsById.get(gunId)?.nameEn ?? null) : null;
-				})
-				.filter((name): name is string => name !== null)
-		: [];
-	const gunnerCount = initialBuild.crew.filter((c) => c.role === 'Gunner').length;
-	const engineerCount = initialBuild.crew.filter((c) => c.role === 'Engineer').length;
-	const crewParts: string[] = [];
-	if (gunnerCount > 0) crewParts.push(`${gunnerCount} Gunner`);
-	if (engineerCount > 0) crewParts.push(`${engineerCount} Engineer`);
+	let og: {
+		title: string;
+		description: string;
+		themeColor: string;
+		imagePath: string;
+	} | null = null;
 
-	const ogDescParts: string[] = [];
-	if (initialBuild.description.trim()) {
-		ogDescParts.push(initialBuild.description.trim());
-	}
-	ogDescParts.push(
-		equippedGunNames.length > 0 ? `Guns: ${equippedGunNames.join(', ')}` : 'No guns equipped',
-	);
-	if (crewParts.length > 0) {
-		ogDescParts.push(`Crew: ${crewParts.join(', ')}`);
-	}
+	if (hasValidBuild) {
+		const matchedShip = ships.find((s) => s.id === initialBuild.shipId) ?? null;
+		const gunsById = new Map(guns.map((g) => [g.id, g]));
+		const equippedGunNames = matchedShip
+			? matchedShip.gunSlots
+					.map((_, idx) => {
+						const gunId = initialBuild.guns[idx] ?? null;
+						return gunId !== null ? (gunsById.get(gunId)?.nameEn ?? null) : null;
+					})
+					.filter((name): name is string => name !== null)
+			: [];
+		const gunnerCount = initialBuild.crew.filter((c) => c.role === 'Gunner').length;
+		const engineerCount = initialBuild.crew.filter((c) => c.role === 'Engineer').length;
+		const crewParts: string[] = [];
+		if (gunnerCount > 0) crewParts.push(`${gunnerCount} Gunner`);
+		if (engineerCount > 0) crewParts.push(`${engineerCount} Engineer`);
 
-	const ogParams = new URLSearchParams();
-	if (initialBuild.shipId > 0) {
-		ogParams.set('b', encodeShipBuild(initialBuild));
-	}
-	if (serverConfig.isHistoric && selectedVersionId !== null) {
-		ogParams.set('v', String(selectedVersionId));
-	}
+		const ogDescParts: string[] = [];
+		if (initialBuild.description.trim()) {
+			ogDescParts.push(initialBuild.description.trim());
+		}
+		ogDescParts.push(
+			equippedGunNames.length > 0 ? `Guns: ${equippedGunNames.join(', ')}` : 'No guns equipped',
+		);
+		if (crewParts.length > 0) {
+			ogDescParts.push(`Crew: ${crewParts.join(', ')}`);
+		}
 
-	const og = {
-		title: matchedShip
-			? initialBuild.name.trim()
-				? `${initialBuild.name.trim()} (${matchedShip.nameEn})`
-				: `${matchedShip.nameEn} Build`
-			: 'Ship Builder',
-		description: ogDescParts.join(' • '),
-		themeColor: initialBuild.mode === 'pve' ? '#2F617F' : '#743535',
-		imagePath:
-			ogParams.size > 0
-				? `/api/ship-builder/og.png?${ogParams.toString()}`
-				: '/api/ship-builder/og.png',
-	};
+		const ogParams = new URLSearchParams();
+		if (initialBuild.shipId > 0) {
+			ogParams.set('b', encodeShipBuild(initialBuild));
+		}
+		if (serverConfig.isHistoric && selectedVersionId !== null) {
+			ogParams.set('v', String(selectedVersionId));
+		}
+
+		og = {
+			title: matchedShip
+				? initialBuild.name.trim()
+					? `${initialBuild.name.trim()} (${matchedShip.nameEn})`
+					: `${matchedShip.nameEn} Build`
+				: 'Ship Builder',
+			description: ogDescParts.join(' • '),
+			themeColor: initialBuild.mode === 'pve' ? '#2F617F' : '#743535',
+			imagePath:
+				ogParams.size > 0
+					? `/api/ship-builder/og.png?${ogParams.toString()}`
+					: '/api/ship-builder/og.png',
+		};
+	}
 
 	return {
 		title,

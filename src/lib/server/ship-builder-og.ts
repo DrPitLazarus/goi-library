@@ -338,15 +338,18 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 		})
 		.join('');
 
-	// Crew Loadouts: 4 compact rows (Pilot + Crew 1..3), smaller equipment icons only
+	// Crew Loadouts: 4 compact rows (Captain + Crew 1..3), smaller equipment icons only
+	const captainRole: AvatarClass = build.pilotRole ?? 'Pilot';
 	const crewRows: Array<{
 		label: string;
+		sublabel?: string;
 		slotTypes: string[];
 		skills: Array<number | null>;
 	}> = [
 		{
-			label: 'Pilot',
-			slotTypes: classSkillSlots.Pilot ?? [],
+			label: 'Captain',
+			sublabel: captainRole !== 'Pilot' ? captainRole : undefined,
+			slotTypes: classSkillSlots[captainRole] ?? [],
 			skills: build.pilotSkills,
 		},
 		...build.crew.map((preset, idx) => ({
@@ -386,10 +389,15 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 				})
 				.join('');
 
+			const labelSvg = row.sublabel
+				? `<text x="58" y="${rowY + 16}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.label)}</text>
+			<text x="58" y="${rowY + 35}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.sublabel)}</text>`
+				: `<text x="58" y="${rowY + 25}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.label)}</text>`;
+
 			return `
 		<g>
 			${rIdx % 2 === 0 ? `<rect x="44" y="${rowY - 4}" width="680" height="48" rx="8" fill="#1a1916" />` : ''}
-			<text x="58" y="${rowY + 25}" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#f3e6be">${escapeXml(row.label)}</text>
+			${labelSvg}
 			${tilesSvg}
 		</g>`;
 		})

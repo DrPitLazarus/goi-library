@@ -145,6 +145,7 @@ export interface ShipBuildState {
 	guns: Array<number | null>;
 	name: string;
 	description: string;
+	pilotRole: AvatarClass;
 	pilotSkills: Array<number | null>;
 	crew: [CrewPresetState, CrewPresetState, CrewPresetState];
 }
@@ -160,6 +161,7 @@ interface CompactShipBuild {
 	g?: Array<number | null>;
 	n?: string;
 	d?: string;
+	pr?: 'G' | 'E';
 	p?: Array<number | null>;
 	c?: CompactCrewPreset[];
 }
@@ -208,6 +210,9 @@ export function encodeShipBuild(state: ShipBuildState): string {
 	const description = state.description.trim().slice(0, MAX_BUILD_DESCRIPTION_LENGTH);
 	if (description) {
 		compact.d = description;
+	}
+	if (state.pilotRole !== 'Pilot') {
+		compact.pr = state.pilotRole === 'Gunner' ? 'G' : 'E';
 	}
 	if (hasAnyValue(state.pilotSkills)) {
 		compact.p = state.pilotSkills;
@@ -273,6 +278,14 @@ export function decodeShipBuild(encoded: string | null | undefined): Partial<Shi
 		result.description = obj.d.slice(0, MAX_BUILD_DESCRIPTION_LENGTH);
 	}
 
+	if (obj.pr === 'G' || obj.pr === 'Gunner') {
+		result.pilotRole = 'Gunner';
+	} else if (obj.pr === 'E' || obj.pr === 'Engineer') {
+		result.pilotRole = 'Engineer';
+	} else if (obj.pr === 'P' || obj.pr === 'Pilot') {
+		result.pilotRole = 'Pilot';
+	}
+
 	if (Array.isArray(obj.p)) {
 		result.pilotSkills = obj.p.map((v) =>
 			typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null,
@@ -321,6 +334,7 @@ export function hasPveSelection(
 	gunsById: Map<number, ShipBuilderGun>,
 	classSkillSlots: Record<AvatarClass, string[]>,
 	skillsByType: Record<string, ShipBuilderSkill[]>,
+	pilotRole: AvatarClass = 'Pilot',
 ): boolean {
 	for (const gunId of guns) {
 		if (gunId !== null && gunsById.get(gunId)?.coopOnly) {
@@ -342,7 +356,7 @@ export function hasPveSelection(
 		return false;
 	};
 
-	if (checkSkills(pilotSkills, classSkillSlots.Pilot ?? [])) return true;
+	if (checkSkills(pilotSkills, classSkillSlots[pilotRole] ?? [])) return true;
 	for (const preset of crew) {
 		if (checkSkills(preset.skills, classSkillSlots[preset.role] ?? [])) return true;
 	}
@@ -369,6 +383,7 @@ export function createDefaultShipBuild(
 		guns: ship.gunSlots.map(() => null),
 		name: '',
 		description: '',
+		pilotRole: 'Pilot',
 		pilotSkills: (classSkillSlots.Pilot ?? []).map(() => null),
 		crew: [
 			createEmptyCrewPreset(DEFAULT_CREW_ROLES[0], classSkillSlots),
@@ -386,6 +401,10 @@ export function sanitizeShipBuild(
 	skillsByType: Record<string, ShipBuilderSkill[]>,
 ): ShipBuildState {
 	const fallbackShip = ships.find((s) => s.isStandardShip) ?? ships[0];
+	const pilotRole: AvatarClass =
+		decoded?.pilotRole === 'Gunner' || decoded?.pilotRole === 'Engineer'
+			? decoded.pilotRole
+			: 'Pilot';
 	if (!fallbackShip) {
 		return {
 			shipId: 0,
@@ -393,7 +412,8 @@ export function sanitizeShipBuild(
 			guns: [],
 			name: decoded?.name?.slice(0, MAX_BUILD_NAME_LENGTH) ?? '',
 			description: decoded?.description?.slice(0, MAX_BUILD_DESCRIPTION_LENGTH) ?? '',
-			pilotSkills: (classSkillSlots.Pilot ?? []).map(() => null),
+			pilotRole,
+			pilotSkills: (classSkillSlots[pilotRole] ?? []).map(() => null),
 			crew: [
 				createEmptyCrewPreset(DEFAULT_CREW_ROLES[0], classSkillSlots),
 				createEmptyCrewPreset(DEFAULT_CREW_ROLES[1], classSkillSlots),
@@ -416,7 +436,7 @@ export function sanitizeShipBuild(
 
 	const pilotSkills = sanitizeSkillArray(
 		decoded?.pilotSkills,
-		classSkillSlots.Pilot ?? [],
+		classSkillSlots[pilotRole] ?? [],
 		skillsByType,
 	);
 
@@ -437,7 +457,15 @@ export function sanitizeShipBuild(
 			? 'pve'
 			: decoded?.mode === 'pvp'
 				? 'pvp'
-				: hasPveSelection(sanitizedGuns, pilotSkills, crew, gunsById, classSkillSlots, skillsByType)
+				: hasPveSelection(
+							sanitizedGuns,
+							pilotSkills,
+							crew,
+							gunsById,
+							classSkillSlots,
+							skillsByType,
+							pilotRole,
+						)
 					? 'pve'
 					: 'pvp';
 
@@ -447,6 +475,7 @@ export function sanitizeShipBuild(
 		guns: sanitizedGuns,
 		name: (decoded?.name ?? '').slice(0, MAX_BUILD_NAME_LENGTH),
 		description: (decoded?.description ?? '').slice(0, MAX_BUILD_DESCRIPTION_LENGTH),
+		pilotRole,
 		pilotSkills,
 		crew,
 	};

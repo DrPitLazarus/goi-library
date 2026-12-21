@@ -90,6 +90,7 @@ describe('buildShipBuilderOgSvg', () => {
 			name: 'A < B & "C"',
 			description:
 				'Close-range <brawl> & volley with enough characters to wrap cleanly onto a second description line.',
+			pilotRole: 'Pilot',
 			pilotSkills: [10, null, null, null, null, null],
 			crew: [
 				{ role: 'Gunner', skills: [20, null, null, null, null, null, null] },
@@ -136,7 +137,8 @@ describe('buildShipBuilderOgSvg', () => {
 		expect(svg).toContain('data:image/png;base64,SKILL10');
 		expect(svg).toContain('data:image/png;base64,SKILL20');
 		expect(svg).toContain('CREW RECOMMENDATIONS');
-		expect(svg).toContain('>Pilot<');
+		expect(svg).toContain('>Captain<');
+		expect(svg).not.toContain('>Pilot<');
 		expect(svg).toContain('>Gunner 1<');
 		expect(svg).toContain('>Engineer 2<');
 		expect(svg).toContain('>Engineer 3<');
@@ -152,6 +154,7 @@ describe('buildShipBuilderOgSvg', () => {
 			guns: [null, null],
 			name: '',
 			description: '',
+			pilotRole: 'Engineer',
 			pilotSkills: [null, null, null, null, null, null],
 			crew: [
 				{ role: 'Gunner', skills: [null, null, null, null, null, null, null] },
@@ -168,6 +171,8 @@ describe('buildShipBuilderOgSvg', () => {
 
 		expect(svg).toContain('>PvP<');
 		expect(svg).toContain('#743535');
+		expect(svg).toContain('>Captain<');
+		expect(svg).toContain('>Engineer<');
 		expect(svg).toContain('Goldfish Build');
 		expect(svg).toContain('>1,000m<');
 		expect(svg).not.toContain('<script');
