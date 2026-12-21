@@ -133,7 +133,12 @@ export async function getShipBuilderDataForVersion(
 				),
 			db
 				.select({
-					data: sql<Pick<RawSkillConfig, 'ActivationId' | 'Name' | 'NameText' | 'Type' | 'Public' | 'CoopOnly'>>`jsonb_build_object(
+					data: sql<
+						Pick<
+							RawSkillConfig,
+							'ActivationId' | 'Name' | 'NameText' | 'Type' | 'Public' | 'CoopOnly'
+						>
+					>`jsonb_build_object(
 						'ActivationId', ${serverConfigEntity.data}->'ActivationId',
 						'Name', ${serverConfigEntity.data}->'Name',
 						'NameText', ${serverConfigEntity.data}->'NameText',
@@ -148,7 +153,8 @@ export async function getShipBuilderDataForVersion(
 
 		const ships: ShipModelView[] = allShips
 			.filter(
-				(ship) => ship.isPlayerShip && ship.nameEn.length > 0 && STANDARD_PLAYER_SHIP_IDS.has(ship.id),
+				(ship) =>
+					ship.isPlayerShip && ship.nameEn.length > 0 && STANDARD_PLAYER_SHIP_IDS.has(ship.id),
 			)
 			.sort((a, b) => {
 				const nameCmp = a.nameEn.localeCompare(b.nameEn);

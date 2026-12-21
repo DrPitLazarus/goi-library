@@ -2,11 +2,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { GUN_DIAGRAM_COLORS } from '#lib/components/ShipGunArcDiagram.svelte';
 	import type { ShipModelView } from '#lib/server/server-config/ship-models.ts';
-	import {
-		computeSideViewReaches,
-		formatGunSize,
-		type ShipBuilderGun,
-	} from '#lib/ship-builder.ts';
+	import { computeSideViewReaches, formatGunSize, type ShipBuilderGun } from '#lib/ship-builder.ts';
 
 	let {
 		ship,
@@ -48,7 +44,9 @@
 	let displayMaxRange = $derived.by(() => {
 		if (rangeScale !== 'auto') return rangeScale;
 		if (maxEquippedRange <= 0) return 1000;
-		return AUTO_CEILINGS.find((c) => c >= maxEquippedRange) ?? Math.ceil(maxEquippedRange / 500) * 500;
+		return (
+			AUTO_CEILINGS.find((c) => c >= maxEquippedRange) ?? Math.ceil(maxEquippedRange / 500) * 500
+		);
 	});
 
 	let rangeRings = $derived(
@@ -187,9 +185,10 @@
 				hasArc: sweep > 0,
 				isFullCircle,
 				arcRadius,
-				arcPath: !isFullCircle && sweep > 0
-					? buildTopArcPath(gx, gy, slot.facingYaw, gun.minYaw, gun.maxYaw, arcRadius)
-					: '',
+				arcPath:
+					!isFullCircle && sweep > 0
+						? buildTopArcPath(gx, gy, slot.facingYaw, gun.minYaw, gun.maxYaw, arcRadius)
+						: '',
 				centerlineX: gx + facingDir.dx * arcRadius,
 				centerlineY: gy + facingDir.dy * arcRadius,
 				arrow: null,
@@ -211,7 +210,10 @@
 		const rangeToPx = MAX_RADIUS / displayMaxRange;
 
 		const halfL = Math.max(18, Math.min(HULL_HALF_MAX, (ship.extentsZ || maxAbsZ) * hullScale));
-		const halfH = Math.max(12, Math.min(HULL_HALF_MAX * 0.85, (ship.extentsY || maxAbsY) * hullScale * 0.7));
+		const halfH = Math.max(
+			12,
+			Math.min(HULL_HALF_MAX * 0.85, (ship.extentsY || maxAbsY) * hullScale * 0.7),
+		);
 
 		const plotted = ship.gunSlots.map((slot, idx) => {
 			// Side view: Bow right (+Z -> +x), Up (+Y -> -y)
@@ -254,12 +256,14 @@
 				gx,
 				gy,
 				color,
-				forwardPath: forwardRadius > 0
-					? buildSidePitchPath(gx, gy, 'forward', gun.minPitch, gun.maxPitch, forwardRadius)
-					: '',
-				aftPath: aftRadius > 0
-					? buildSidePitchPath(gx, gy, 'aft', gun.minPitch, gun.maxPitch, aftRadius)
-					: '',
+				forwardPath:
+					forwardRadius > 0
+						? buildSidePitchPath(gx, gy, 'forward', gun.minPitch, gun.maxPitch, forwardRadius)
+						: '',
+				aftPath:
+					aftRadius > 0
+						? buildSidePitchPath(gx, gy, 'aft', gun.minPitch, gun.maxPitch, aftRadius)
+						: '',
 				forwardRange,
 				aftRange,
 				arrow: null,
@@ -350,10 +354,52 @@
 			/>
 
 			<!-- Orientation labels -->
-			<text x={CENTER} y={16} text-anchor="middle" font-size="10" font-weight="600" fill="currentColor" fill-opacity="0.65" letter-spacing="0.08em">BOW</text>
-			<text x={CENTER} y={VIEW_SIZE - 8} text-anchor="middle" font-size="10" font-weight="600" fill="currentColor" fill-opacity="0.55" letter-spacing="0.08em">STERN</text>
-			<text x={14} y={CENTER + 3} text-anchor="start" font-size="9" font-weight="600" fill="currentColor" fill-opacity="0.55">PORT</text>
-			<text x={VIEW_SIZE - 14} y={CENTER + 3} text-anchor="end" font-size="9" font-weight="600" fill="currentColor" fill-opacity="0.55">STBD</text>
+			<text
+				x={CENTER}
+				y={16}
+				text-anchor="middle"
+				font-size="10"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.65"
+				letter-spacing="0.08em"
+			>
+				BOW
+			</text>
+			<text
+				x={CENTER}
+				y={VIEW_SIZE - 8}
+				text-anchor="middle"
+				font-size="10"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+				letter-spacing="0.08em"
+			>
+				STERN
+			</text>
+			<text
+				x={14}
+				y={CENTER + 3}
+				text-anchor="start"
+				font-size="9"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+			>
+				PORT
+			</text>
+			<text
+				x={VIEW_SIZE - 14}
+				y={CENTER + 3}
+				text-anchor="end"
+				font-size="9"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+			>
+				STBD
+			</text>
 
 			<!-- Gun arcs -->
 			<g clip-path="url(#sb-top-clip)">
@@ -431,7 +477,10 @@
 					}}
 				>
 					<title>
-						#{p.number} {p.slot.slot} ({formatGunSize(p.slot.size)}) — {p.gun ? `${p.gun.nameEn} (${Math.round(p.gun.range)}m, ${p.gun.minYaw}°/${p.gun.maxYaw}°)` : 'Empty'}
+						#{p.number}
+						{p.slot.slot} ({formatGunSize(p.slot.size)}) — {p.gun
+							? `${p.gun.nameEn} (${Math.round(p.gun.range)}m, ${p.gun.minYaw}°/${p.gun.maxYaw}°)`
+							: 'Empty'}
 					</title>
 					<circle
 						cx={p.gx}
@@ -513,10 +562,52 @@
 			/>
 
 			<!-- Orientation labels -->
-			<text x={VIEW_SIZE - 14} y={CENTER - 6} text-anchor="end" font-size="10" font-weight="600" fill="currentColor" fill-opacity="0.65" letter-spacing="0.08em">BOW</text>
-			<text x={14} y={CENTER - 6} text-anchor="start" font-size="10" font-weight="600" fill="currentColor" fill-opacity="0.55" letter-spacing="0.08em">STERN</text>
-			<text x={CENTER} y={16} text-anchor="middle" font-size="9" font-weight="600" fill="currentColor" fill-opacity="0.55">UP</text>
-			<text x={CENTER} y={VIEW_SIZE - 8} text-anchor="middle" font-size="9" font-weight="600" fill="currentColor" fill-opacity="0.55">DOWN</text>
+			<text
+				x={VIEW_SIZE - 14}
+				y={CENTER - 6}
+				text-anchor="end"
+				font-size="10"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.65"
+				letter-spacing="0.08em"
+			>
+				BOW
+			</text>
+			<text
+				x={14}
+				y={CENTER - 6}
+				text-anchor="start"
+				font-size="10"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+				letter-spacing="0.08em"
+			>
+				STERN
+			</text>
+			<text
+				x={CENTER}
+				y={16}
+				text-anchor="middle"
+				font-size="9"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+			>
+				UP
+			</text>
+			<text
+				x={CENTER}
+				y={VIEW_SIZE - 8}
+				text-anchor="middle"
+				font-size="9"
+				font-weight="600"
+				fill="currentColor"
+				fill-opacity="0.55"
+			>
+				DOWN
+			</text>
 
 			<!-- Pitch arcs -->
 			<g clip-path="url(#sb-side-clip)">
@@ -595,7 +686,10 @@
 					}}
 				>
 					<title>
-						#{p.number} {p.slot.slot} ({formatGunSize(p.slot.size)}) — {p.gun ? `${p.gun.nameEn} (pitch ${p.gun.minPitch}°/${p.gun.maxPitch}°, fwd ${Math.round(p.forwardRange)}m / aft ${Math.round(p.aftRange)}m)` : 'Empty'}
+						#{p.number}
+						{p.slot.slot} ({formatGunSize(p.slot.size)}) — {p.gun
+							? `${p.gun.nameEn} (pitch ${p.gun.minPitch}°/${p.gun.maxPitch}°, fwd ${Math.round(p.forwardRange)}m / aft ${Math.round(p.aftRange)}m)`
+							: 'Empty'}
 					</title>
 					<circle
 						cx={p.gx}
@@ -624,6 +718,6 @@
 
 <p class="mt-2 text-xs text-muted-foreground">
 	Side View projects each gun's pitch arc and effective forward/aft range onto the bow-stern plane
-	based on its horizontal yaw sweep (dashed wedges indicate aft reach). Hover a slot row or marker to
-	isolate it.
+	based on its horizontal yaw sweep (dashed wedges indicate aft reach). Hover a slot row or marker
+	to isolate it.
 </p>

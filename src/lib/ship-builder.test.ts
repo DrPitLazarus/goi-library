@@ -107,10 +107,22 @@ const MOCK_SKILLS_BY_TYPE: Record<string, ShipBuilderSkill[]> = {
 		{ id: 50, name: 'pilot_ram', nameEn: 'Oversurge Ram', type: 'SpecialPilot', coopOnly: true },
 	],
 	SpecialGunner: [
-		{ id: 58, name: 'gunner_power', nameEn: 'Cataclysm Rounds', type: 'SpecialGunner', coopOnly: true },
+		{
+			id: 58,
+			name: 'gunner_power',
+			nameEn: 'Cataclysm Rounds',
+			type: 'SpecialGunner',
+			coopOnly: true,
+		},
 	],
 	SpecialEngineer: [
-		{ id: 62, name: 'engineer_rebuild', nameEn: 'Mechanized Rebuild', type: 'SpecialEngineer', coopOnly: true },
+		{
+			id: 62,
+			name: 'engineer_rebuild',
+			nameEn: 'Mechanized Rebuild',
+			type: 'SpecialEngineer',
+			coopOnly: true,
+		},
 	],
 };
 
@@ -335,11 +347,7 @@ describe('embed-fit helpers', () => {
 				'Close-range armor shred into explosive finish. Keep starboard broadside angled.',
 			),
 		).toBe(true);
-		expect(
-			willDescriptionFitInEmbed(
-				'word '.repeat(35).trim(),
-			),
-		).toBe(false);
+		expect(willDescriptionFitInEmbed('word '.repeat(35).trim())).toBe(false);
 		expect(willDescriptionFitInEmbed('x'.repeat(70))).toBe(false);
 	});
 });

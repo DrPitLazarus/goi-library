@@ -45,11 +45,7 @@
 {#snippet classTitleTable(heading: string, rows: typeof titlesClass)}
 	<div class="mt-4 mb-2 flex flex-wrap items-center gap-2">
 		<h3 class="my-0!">{heading}</h3>
-		<Button
-			variant="outline"
-			size="sm"
-			href={buildExplorerUrl('AvatarClassSetting', heading)}
-		>
+		<Button variant="outline" size="sm" href={buildExplorerUrl('AvatarClassSetting', heading)}>
 			View Entity
 		</Button>
 	</div>

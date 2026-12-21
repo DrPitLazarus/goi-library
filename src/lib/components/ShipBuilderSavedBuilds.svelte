@@ -79,7 +79,9 @@
 		anchor.download = `goi-ship-builds-${dateStamp}.json`;
 		anchor.click();
 		URL.revokeObjectURL(url);
-		showStatus(`Exported ${savedBuilds.length} build${savedBuilds.length === 1 ? '' : 's'} to JSON file.`);
+		showStatus(
+			`Exported ${savedBuilds.length} build${savedBuilds.length === 1 ? '' : 's'} to JSON file.`,
+		);
 	}
 
 	async function handleCopyJson() {
@@ -88,7 +90,9 @@
 		try {
 			await navigator.clipboard.writeText(json);
 			copiedExport = true;
-			showStatus(`Copied JSON for ${savedBuilds.length} build${savedBuilds.length === 1 ? '' : 's'}.`);
+			showStatus(
+				`Copied JSON for ${savedBuilds.length} build${savedBuilds.length === 1 ? '' : 's'}.`,
+			);
 			setTimeout(() => {
 				copiedExport = false;
 			}, 1500);
@@ -271,7 +275,7 @@
 											</span>
 										{/if}
 									</td>
-									<td class="text-xs text-muted-foreground whitespace-nowrap">
+									<td class="text-xs whitespace-nowrap text-muted-foreground">
 										{shipNameById.get(entry.shipId) ?? `Ship #${entry.shipId}`}
 									</td>
 									<td class="whitespace-nowrap">
@@ -284,10 +288,7 @@
 											{entry.mode === 'pve' ? 'PvE' : 'PvP'}
 										</span>
 									</td>
-									<td
-										class="text-xs text-muted-foreground whitespace-nowrap"
-										title={entry.savedAt}
-									>
+									<td class="text-xs whitespace-nowrap text-muted-foreground" title={entry.savedAt}>
 										{formatSavedAt(entry.savedAt)}
 									</td>
 									<td class="text-right whitespace-nowrap">

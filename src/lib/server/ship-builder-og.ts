@@ -369,7 +369,10 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 			const rowY = crewStartY + rIdx * crewRowStep;
 			const slotCount = Math.max(1, row.slotTypes.length);
 			const sGap = 8;
-			const sTile = Math.min(40, Math.floor((crewIconsAvailW - (slotCount - 1) * sGap) / slotCount));
+			const sTile = Math.min(
+				40,
+				Math.floor((crewIconsAvailW - (slotCount - 1) * sGap) / slotCount),
+			);
 			const sPad = 4;
 			const tileY = rowY + Math.floor((40 - sTile) / 2);
 
@@ -419,7 +422,8 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 	const displayMaxRange =
 		maxEquippedRange <= 0
 			? 1000
-			: (AUTO_CEILINGS.find((c) => c >= maxEquippedRange) ?? Math.ceil(maxEquippedRange / 500) * 500);
+			: (AUTO_CEILINGS.find((c) => c >= maxEquippedRange) ??
+				Math.ceil(maxEquippedRange / 500) * 500);
 	const rangeToPx = maxRadius / displayMaxRange;
 
 	const ringsSvg = [0.25, 0.5, 0.75, 1]
@@ -570,7 +574,9 @@ export function buildShipBuilderOgSvg(opts: BuildShipBuilderOgSvgOptions): strin
 }
 
 const iconDataUriCache = new Map<string, string>();
-let webpInitPromise: Promise<(buf: ArrayBuffer) => Promise<{ data: Uint8ClampedArray; width: number; height: number }>> | null = null;
+let webpInitPromise: Promise<
+	(buf: ArrayBuffer) => Promise<{ data: Uint8ClampedArray; width: number; height: number }>
+> | null = null;
 
 function ensureImageDataPolyfill() {
 	if (typeof globalThis.ImageData !== 'undefined') return;
@@ -691,10 +697,7 @@ export async function resolveOgIconDataUris(
 	}
 
 	const seenSkillIds = new Set<number>();
-	const allSkillIds = [
-		...build.pilotSkills,
-		...build.crew.flatMap((preset) => preset.skills),
-	];
+	const allSkillIds = [...build.pilotSkills, ...build.crew.flatMap((preset) => preset.skills)];
 	for (const skillId of allSkillIds) {
 		if (skillId === null || seenSkillIds.has(skillId)) continue;
 		seenSkillIds.add(skillId);

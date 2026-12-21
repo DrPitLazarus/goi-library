@@ -236,7 +236,9 @@ export function encodeShipBuild(state: ShipBuildState): string {
 	return bytesToBase64Url(bytes);
 }
 
-export function decodeShipBuild(encoded: string | null | undefined): Partial<ShipBuildState> | null {
+export function decodeShipBuild(
+	encoded: string | null | undefined,
+): Partial<ShipBuildState> | null {
 	if (!encoded || encoded.length > 4096) return null;
 	const bytes = base64UrlToBytes(encoded);
 	if (!bytes) return null;
@@ -302,7 +304,8 @@ export function decodeShipBuild(encoded: string | null | undefined): Partial<Shi
 			const raw = obj.c[i];
 			if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
 			const rec = raw as Record<string, unknown>;
-			const role: CrewRole = rec.r === 'G' ? 'Gunner' : rec.r === 'E' ? 'Engineer' : DEFAULT_CREW_ROLES[i];
+			const role: CrewRole =
+				rec.r === 'G' ? 'Gunner' : rec.r === 'E' ? 'Engineer' : DEFAULT_CREW_ROLES[i];
 			const skills = Array.isArray(rec.k)
 				? rec.k.map((v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null))
 				: [];
@@ -465,7 +468,7 @@ export function sanitizeShipBuild(
 							classSkillSlots,
 							skillsByType,
 							pilotRole,
-						)
+					  )
 					? 'pve'
 					: 'pvp';
 
@@ -566,11 +569,7 @@ function normalizeSavedBuild(raw: unknown): SavedShipBuild | null {
 	const rawName = typeof rec.name === 'string' ? rec.name.trim() : (decoded.name?.trim() ?? '');
 	const name = (rawName || `Ship #${decoded.shipId} Build`).slice(0, MAX_BUILD_NAME_LENGTH);
 	const mode: BuildMode =
-		rec.mode === 'pve' || rec.mode === 'pvp'
-			? rec.mode
-			: decoded.mode === 'pve'
-				? 'pve'
-				: 'pvp';
+		rec.mode === 'pve' || rec.mode === 'pvp' ? rec.mode : decoded.mode === 'pve' ? 'pve' : 'pvp';
 	const versionId =
 		typeof rec.versionId === 'number' && Number.isInteger(rec.versionId) && rec.versionId > 0
 			? rec.versionId
@@ -647,10 +646,7 @@ export function parseSavedBuildsJson(raw: string | null | undefined): SavedShipB
 	return sortSavedBuilds(Array.from(byId.values()));
 }
 
-export function serializeSavedBuildsExport(
-	builds: SavedShipBuild[],
-	now = new Date(),
-): string {
+export function serializeSavedBuildsExport(builds: SavedShipBuild[], now = new Date()): string {
 	const payload: SavedBuildsExportEnvelope = {
 		version: SAVED_BUILDS_EXPORT_VERSION,
 		exportedAt: now.toISOString(),
@@ -683,9 +679,14 @@ export function parseBuildsImportText(
 	let versionId: number | null = null;
 	if (trimmed.includes('b=')) {
 		try {
-			const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
-				? new URL(trimmed)
-				: new URL(trimmed.startsWith('?') ? `http://localhost/${trimmed}` : `http://localhost${trimmed.startsWith('/') ? '' : '/'}${trimmed}`);
+			const url =
+				trimmed.startsWith('http://') || trimmed.startsWith('https://')
+					? new URL(trimmed)
+					: new URL(
+							trimmed.startsWith('?')
+								? `http://localhost/${trimmed}`
+								: `http://localhost${trimmed.startsWith('/') ? '' : '/'}${trimmed}`,
+						);
 			const bParam = url.searchParams.get('b');
 			if (bParam) {
 				encoded = bParam;
@@ -704,7 +705,8 @@ export function parseBuildsImportText(
 	if (!decoded || typeof decoded.shipId !== 'number' || decoded.shipId <= 0) {
 		return {
 			builds: [],
-			error: 'Could not parse input. Provide exported JSON, a Ship Builder link, or a valid build code.',
+			error:
+				'Could not parse input. Provide exported JSON, a Ship Builder link, or a valid build code.',
 		};
 	}
 

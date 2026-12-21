@@ -47,8 +47,10 @@
 
 	function getShipImage(nameEn: string): string | undefined {
 		if (!nameEn) return undefined;
-		return (shipAssets[`/src/lib/assets/ships/${nameEn.toLowerCase()}.webp`] as { default: string } | undefined)
-			?.default;
+		return (
+			shipAssets[`/src/lib/assets/ships/${nameEn.toLowerCase()}.webp`] as
+				{ default: string } | undefined
+		)?.default;
 	}
 
 	function getSkillIcon(id: number | null): string | undefined {
@@ -270,7 +272,9 @@
 	}
 
 	function handleDescriptionInput() {
-		const normalized = build.description.replace(/[\r\n]+/g, ' ').slice(0, MAX_BUILD_DESCRIPTION_LENGTH);
+		const normalized = build.description
+			.replace(/[\r\n]+/g, ' ')
+			.slice(0, MAX_BUILD_DESCRIPTION_LENGTH);
 		if (normalized !== build.description) {
 			build.description = normalized;
 		}
@@ -618,12 +622,7 @@
 		</Button>
 		<Button variant="outline" size="sm" onclick={handleReset}>Reset Build</Button>
 		{#if selectedShip}
-			<Button
-				variant="outline"
-				size="sm"
-				href={ogImageUrl}
-				rel="noopener noreferrer"
-			>
+			<Button variant="outline" size="sm" href={ogImageUrl} rel="noopener noreferrer">
 				Open Embed Image
 			</Button>
 			<Button variant="outline" size="sm" href={buildShipExplorerUrl(selectedShip.id)}>
@@ -692,12 +691,13 @@
 						></textarea>
 						{#if !descriptionFitsInEmbed}
 							<p class="mt-1 mb-0 text-xs text-amber-400" role="status">
-								Description won't fit on 2 lines (~{OG_DESCRIPTION_APPROX_MAX_CHARS} chars) and will be truncated in the embed image.
+								Description won't fit on 2 lines (~{OG_DESCRIPTION_APPROX_MAX_CHARS} chars) and will be
+								truncated in the embed image.
 							</p>
 						{/if}
 					</div>
 				</div>
-	
+
 				<div class="mt-4 flex flex-wrap items-center gap-4">
 					{#if getShipImage(selectedShip.nameEn)}
 						<img
@@ -731,7 +731,11 @@
 					</div>
 					<div>
 						<Label>Mode</Label>
-						<div class="mt-1 inline-flex rounded-md border border-border bg-muted/20 p-0.5" role="group" aria-label="Build mode">
+						<div
+							class="mt-1 inline-flex rounded-md border border-border bg-muted/20 p-0.5"
+							role="group"
+							aria-label="Build mode"
+						>
 							<button
 								type="button"
 								class="rounded px-4 py-1.5 text-sm font-semibold transition-colors {hasPveEquipped
@@ -741,14 +745,17 @@
 										: 'border border-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
 								aria-pressed={build.mode === 'pvp'}
 								aria-disabled={hasPveEquipped}
-								title={hasPveEquipped ? 'Remove PvE guns or abilities to switch to PvP.' : undefined}
+								title={hasPveEquipped
+									? 'Remove PvE guns or abilities to switch to PvP.'
+									: undefined}
 								onclick={() => handleModeChange('pvp')}
 							>
 								PvP
 							</button>
 							<button
 								type="button"
-								class="rounded px-4 py-1.5 text-sm font-semibold transition-colors {build.mode === 'pve'
+								class="rounded px-4 py-1.5 text-sm font-semibold transition-colors {build.mode ===
+								'pve'
 									? 'border border-[#4b8ab0] bg-[#2F617F] text-white'
 									: 'border border-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
 								aria-pressed={build.mode === 'pve'}
@@ -764,9 +771,11 @@
 						{/if}
 					</div>
 				</div>
-	
+
 				<div class="mt-6 mb-2 flex flex-wrap items-center gap-3">
-					<h3 class="my-0! text-base font-semibold">Gun Loadout ({selectedShip.gunSlots.length})</h3>
+					<h3 class="my-0! text-base font-semibold">
+						Gun Loadout ({selectedShip.gunSlots.length})
+					</h3>
 					{#if selectedShip.defaultGunLoadouts.length > 0}
 						<div class="ml-auto flex items-center gap-2">
 							<Label class="text-xs text-muted-foreground">Default Loadout:</Label>
@@ -783,10 +792,7 @@
 								<Select.Content>
 									<Select.Group>
 										{#each selectedShip.defaultGunLoadouts as loadout (loadout.key)}
-											<Select.Item
-												value={loadout.key}
-												label={formatDefaultLoadoutLabel(loadout)}
-											>
+											<Select.Item value={loadout.key} label={formatDefaultLoadoutLabel(loadout)}>
 												{formatDefaultLoadoutLabel(loadout)}
 											</Select.Item>
 										{/each}
@@ -831,7 +837,7 @@
 									<img
 										src={gunIconSrc}
 										alt=""
-										class="h-full w-full object-contain pointer-events-none"
+										class="pointer-events-none h-full w-full object-contain"
 									/>
 								{:else}
 									<span class="text-xs font-medium text-muted-foreground">{sizeLabel}</span>
@@ -871,7 +877,9 @@
 												{#if gun.coopOnly}
 													<span class="text-xs text-muted-foreground">(PvE)</span>
 												{/if}
-												<span class="text-xs text-muted-foreground">({Math.round(gun.range)}m)</span>
+												<span class="text-xs text-muted-foreground">
+													({Math.round(gun.range)}m)
+												</span>
 											</span>
 										</Select.Item>
 									{/each}
@@ -915,17 +923,13 @@
 					{/each}
 				</div>
 			</Card.Root>
-	
+
 			<!-- Top & Side View Arc & Range Visualizers -->
-			<Card.Root class="p-4 gap-0">
+			<Card.Root class="gap-0 p-4">
 				<h2 class="mt-0! mb-3 text-xl font-semibold">Gun Arcs & Range</h2>
-				<ShipBuilderArcViews
-					ship={selectedShip}
-					{equippedGuns}
-					bind:highlightedSlot
-				/>
+				<ShipBuilderArcViews ship={selectedShip} {equippedGuns} bind:highlightedSlot />
 			</Card.Root>
-	
+
 			<!-- Crew Loadout Recommendations -->
 			<Card.Root class="gap-0 p-4">
 				<div class="mb-3 flex flex-wrap items-baseline gap-2">
@@ -1110,10 +1114,7 @@
 					<div class="flex flex-wrap gap-x-2">
 						<span class="w-40 shrink-0 font-semibold">Captain ({build.pilotRole})</span>
 						<span class="text-muted-foreground">
-							{getCrewSummaryText(
-								data.classSkillSlots[build.pilotRole] ?? [],
-								build.pilotSkills,
-							)}
+							{getCrewSummaryText(data.classSkillSlots[build.pilotRole] ?? [], build.pilotSkills)}
 						</span>
 					</div>
 					{#each build.crew as preset, cIdx}
@@ -1127,14 +1128,14 @@
 					{/each}
 				</div>
 			</Card.Root>
-	
+
 			<!-- Ship Stats & Equipped Guns -->
-			<Card.Root class="p-4 gap-0">
+			<Card.Root class="gap-0 p-4">
 				<h2 class="mt-0! mb-3 text-xl font-semibold">Ship Stats — {selectedShip.nameEn}</h2>
 				{#if selectedShip.descriptionEn}
 					<p class="mt-0 text-sm text-muted-foreground">{selectedShip.descriptionEn}</p>
 				{/if}
-	
+
 				<div class="mt-4 flex flex-wrap items-start gap-6">
 					<table class="inline-table text-sm">
 						<thead>
@@ -1174,7 +1175,7 @@
 							</tr>
 						</tbody>
 					</table>
-	
+
 					<table class="inline-table text-sm">
 						<thead>
 							<tr>
@@ -1210,7 +1211,7 @@
 							{/if}
 						</tbody>
 					</table>
-	
+
 					{#if selectedShip.engines.length > 0}
 						<div class="overflow-x-auto">
 							<table class="inline-table text-sm">
@@ -1246,7 +1247,7 @@
 						</div>
 					{/if}
 				</div>
-	
+
 				<h3 class="mt-6 mb-2 text-base font-semibold">Equipped Guns Summary</h3>
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
