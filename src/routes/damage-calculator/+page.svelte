@@ -28,6 +28,27 @@
 
 	let { data } = $props();
 
+	const skillAssets = import.meta.glob('#lib/assets/items/equipment/*.png', { eager: true });
+	const gunLightAssets = import.meta.glob('#lib/assets/items/guns-light/*.webp', { eager: true });
+	const gunHeavyAssets = import.meta.glob('#lib/assets/items/guns-heavy/*.webp', { eager: true });
+
+	function getSkillIcon(id: number | null): string | undefined {
+		if (id === null) return undefined;
+		return (
+			skillAssets[`/src/lib/assets/items/equipment/skill${id}.png`] as
+				{ default: string } | undefined
+		)?.default;
+	}
+
+	function getGunIcon(id: number | null, size: string): string | undefined {
+		if (id === null) return undefined;
+		const lightKey = `/src/lib/assets/items/guns-light/item${id}.webp`;
+		const heavyKey = `/src/lib/assets/items/guns-heavy/item${id}.webp`;
+		const primary = size === 'MEDIUM' ? gunHeavyAssets[heavyKey] : gunLightAssets[lightKey];
+		const fallback = size === 'MEDIUM' ? gunLightAssets[lightKey] : gunHeavyAssets[heavyKey];
+		return ((primary ?? fallback) as { default: string } | undefined)?.default;
+	}
+
 	function parsePositiveIntParam(raw: string | null): number | null {
 		if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
 		return Number(raw);
@@ -67,6 +88,12 @@
 		selectedAmmoId !== null
 			? (data.ammoTypes.find((a) => a.activationId === selectedAmmoId) ?? null)
 			: null,
+	);
+	let selectedGunIcon = $derived(
+		selectedGun ? getGunIcon(selectedGun.id, selectedGun.size) : undefined,
+	);
+	let selectedAmmoIcon = $derived(
+		selectedAmmo ? getSkillIcon(selectedAmmo.activationId) : undefined,
 	);
 
 	let lastGunIdForDistance: number | null = null;
@@ -453,15 +480,36 @@
 						onValueChange={handleGunChange}
 					>
 						<Select.Trigger id="gun-select" class="w-full">
-							{selectedGun ? formatGunLabel(selectedGun) : 'Select a gun'}
+							<span class="flex min-w-0 items-center gap-2">
+								{#if selectedGunIcon}
+									<img
+										src={selectedGunIcon}
+										alt=""
+										class="h-6 w-6 shrink-0 rounded bg-[#170c0b] object-contain"
+									/>
+								{/if}
+								<span class="truncate">
+									{selectedGun ? formatGunLabel(selectedGun) : 'Select a gun'}
+								</span>
+							</span>
 						</Select.Trigger>
 						<Select.Content class="max-h-96">
 							{#if lightGuns.length > 0}
 								<Select.Group>
 									<Select.Label>Light Guns</Select.Label>
 									{#each lightGuns as gun (gun.id)}
+										{@const optionIcon = getGunIcon(gun.id, gun.size)}
 										<Select.Item value={String(gun.id)} label={formatGunLabel(gun)}>
-											{formatGunLabel(gun)}
+											<span class="flex items-center gap-2">
+												{#if optionIcon}
+													<img
+														src={optionIcon}
+														alt=""
+														class="h-6 w-6 shrink-0 rounded bg-[#170c0b] object-contain"
+													/>
+												{/if}
+												<span>{formatGunLabel(gun)}</span>
+											</span>
 										</Select.Item>
 									{/each}
 								</Select.Group>
@@ -470,8 +518,18 @@
 								<Select.Group>
 									<Select.Label>Heavy Guns</Select.Label>
 									{#each heavyGuns as gun (gun.id)}
+										{@const optionIcon = getGunIcon(gun.id, gun.size)}
 										<Select.Item value={String(gun.id)} label={formatGunLabel(gun)}>
-											{formatGunLabel(gun)}
+											<span class="flex items-center gap-2">
+												{#if optionIcon}
+													<img
+														src={optionIcon}
+														alt=""
+														class="h-6 w-6 shrink-0 rounded bg-[#170c0b] object-contain"
+													/>
+												{/if}
+												<span>{formatGunLabel(gun)}</span>
+											</span>
 										</Select.Item>
 									{/each}
 								</Select.Group>
@@ -480,8 +538,18 @@
 								<Select.Group>
 									<Select.Label>Other / AI Guns</Select.Label>
 									{#each otherGuns as gun (gun.id)}
+										{@const optionIcon = getGunIcon(gun.id, gun.size)}
 										<Select.Item value={String(gun.id)} label={formatGunLabel(gun)}>
-											{formatGunLabel(gun)} ({gun.size})
+											<span class="flex items-center gap-2">
+												{#if optionIcon}
+													<img
+														src={optionIcon}
+														alt=""
+														class="h-6 w-6 shrink-0 rounded bg-[#170c0b] object-contain"
+													/>
+												{/if}
+												<span>{formatGunLabel(gun)} ({gun.size})</span>
+											</span>
 										</Select.Item>
 									{/each}
 								</Select.Group>
@@ -499,15 +567,28 @@
 							onValueChange={handleAmmoChange}
 						>
 							<Select.Trigger id="ammo-select" class="w-full">
-								{selectedAmmo ? selectedAmmo.nameEn || selectedAmmo.name : 'Normal'}
+								<span class="flex min-w-0 items-center gap-2">
+									{#if selectedAmmoIcon}
+										<img src={selectedAmmoIcon} alt="" class="h-5 w-5 shrink-0 object-contain" />
+									{/if}
+									<span class="truncate">
+										{selectedAmmo ? selectedAmmo.nameEn || selectedAmmo.name : 'Normal'}
+									</span>
+								</span>
 							</Select.Trigger>
 							<Select.Content>
 								<Select.Group>
 									<Select.Label>Ammunition</Select.Label>
 									<Select.Item value="none" label="Normal">Normal</Select.Item>
 									{#each data.ammoTypes as ammo (ammo.activationId)}
+										{@const optionIcon = getSkillIcon(ammo.activationId)}
 										<Select.Item value={String(ammo.activationId)} label={ammo.nameEn || ammo.name}>
-											{ammo.nameEn || ammo.name}
+											<span class="flex items-center gap-2">
+												{#if optionIcon}
+													<img src={optionIcon} alt="" class="h-5 w-5 shrink-0 object-contain" />
+												{/if}
+												<span>{ammo.nameEn || ammo.name}</span>
+											</span>
 										</Select.Item>
 									{/each}
 								</Select.Group>
@@ -557,6 +638,13 @@
 		<Card.Root class="my-2.5 py-3">
 			<Card.Content class="space-y-2.5 px-4">
 				<div class="flex flex-wrap items-center gap-2">
+					{#if selectedGunIcon}
+						<img
+							src={selectedGunIcon}
+							alt=""
+							class="h-10 w-10 shrink-0 rounded border bg-[#170c0b] object-contain"
+						/>
+					{/if}
 					<h2 class="my-0! text-lg font-semibold">{formatGunLabel(selectedGun)}</h2>
 					<Badge variant={selectedGun.size === 'SMALL' ? 'default' : 'secondary'}>
 						{formatSizeLabel(selectedGun.size)}
@@ -649,8 +737,15 @@
 							{@const modList = formatAmmoModifiers(selectedAmmo)}
 							<div class="mt-2 border-t pt-2">
 								<div class="flex flex-wrap items-center justify-between gap-2">
-									<div class="text-xs font-semibold">
-										Ammo: {selectedAmmo.nameEn || selectedAmmo.name}
+									<div class="flex items-center gap-2 text-xs font-semibold">
+										{#if selectedAmmoIcon}
+											<img
+												src={selectedAmmoIcon}
+												alt=""
+												class="h-6 w-6 shrink-0 rounded border border-goiyellow-header/45 bg-[#1c1b18] object-contain p-0.5"
+											/>
+										{/if}
+										<span>Ammo: {selectedAmmo.nameEn || selectedAmmo.name}</span>
 									</div>
 									<Button
 										variant="outline"
