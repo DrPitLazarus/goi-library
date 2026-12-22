@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { diamondSymbol, factionNames, formatDate, formatDuration, timeAgo } from '#lib/shared.ts';
+	import {
+		findMatchingResourceGroup,
+		formatWorldMapResourceName,
+		type WorldEventResourceGoal,
+	} from '#lib/world-event-resources.ts';
 
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import { Progress } from '#lib/components/ui/progress/index.ts';
@@ -8,7 +13,61 @@
 	let { data } = $props();
 	let title = $derived(page.data.title);
 	let updatedAt = $derived(data.worldEvents.results[0]?.updatedAt ?? null);
+
+	function formatFactionList(factionIds: unknown): string {
+		if (!Array.isArray(factionIds)) return '';
+		return factionIds.map((id: number) => factionNames[id] ?? `Faction ${id}`).join(', ');
+	}
+
+	function clampPercent(current: number, goal: number): number {
+		if (goal <= 0) return 0;
+		return Math.min(100, Math.max(0, (current / goal) * 100));
+	}
+
+	function rawPercent(current: number, goal: number): number {
+		if (goal <= 0) return 0;
+		return Math.floor((current / goal) * 100);
+	}
 </script>
+
+{#snippet resourceGoalBars(resources: WorldEventResourceGoal[])}
+	<div class="mt-2 grid max-w-3xl grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 md:grid-cols-3">
+		{#each resources as res (res.Resource)}
+			{@const isMet = res.Goal > 0 && res.Current >= res.Goal}
+			{@const pct = rawPercent(res.Current, res.Goal)}
+			<div>
+				<p class="text-sm {isMet ? 'text-green-500' : ''}">
+					{formatWorldMapResourceName(res.Resource)}:
+					{res.Current.toLocaleString()} / {res.Goal.toLocaleString()}
+					{pct}%{#if isMet}
+						✓{/if}
+				</p>
+				<Progress
+					value={clampPercent(res.Current, res.Goal)}
+					class="mt-1 w-full {isMet ? '[&>*]:bg-green-500' : ''}"
+				/>
+			</div>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet resourceGoalSummary(resources: WorldEventResourceGoal[], prefix?: string)}
+	<p class="mt-1 flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+		{#if prefix}
+			<span>{prefix}:</span>
+		{/if}
+		{#each resources as res, idx (res.Resource)}
+			{@const isMet = res.Goal > 0 && res.Current >= res.Goal}
+			<span class={isMet ? 'text-green-500' : ''}>
+				{formatWorldMapResourceName(res.Resource)}
+				{res.Current.toLocaleString()}/{res.Goal.toLocaleString()}{#if isMet}
+					✓{/if}{#if idx < resources.length - 1}<span class="ml-2 text-muted-foreground">
+						·
+					</span>{/if}
+			</span>
+		{/each}
+	</p>
+{/snippet}
 
 <h1>{title}</h1>
 
@@ -46,26 +105,49 @@
 							)}) ID: {event.id.toLocaleString()}
 						</span>
 					</p>
-					{#if event.completeTime === null && isStarted && event.progress.length > 0 && event.type !== 'WorldEventControlLocationsAtEndObjective'}
-						<div class="event-progress">
-							{#each event.progress as faction}
-								{@const current = faction?.Current ?? 2}
-								{@const goal = faction?.Goal ?? 100}
-								{@const percent = (current / goal) * 100}
-								{@const factions = faction.FactionIds.map((id: number) => factionNames[id]).join(
-									', ',
-								)}
-								<p>
-									Progress: {current.toLocaleString()} / {goal.toLocaleString()}
-									{Math.floor(percent)}%
-								</p>
-								<Progress value={percent} class="w-75" />
-								{#if event.progress.length > 1}
-									<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
-								{/if}
-							{/each}
-							<!-- <pre>{JSON.stringify(event.progress, null, 2)}</pre> -->
-						</div>
+					{#if event.completeTime === null && isStarted && event.type !== 'WorldEventControlLocationsAtEndObjective'}
+						{#if event.progress.length > 0}
+							<div class="event-progress">
+								{#each event.progress as faction}
+									{@const current = faction?.Current ?? 2}
+									{@const goal = faction?.Goal ?? 100}
+									{@const percent = rawPercent(current, goal)}
+									{@const factions = formatFactionList(faction.FactionIds)}
+									{@const resourceGroup = findMatchingResourceGroup(
+										event.resourceProgress,
+										faction.FactionIds,
+									)}
+									<div class="mt-2">
+										<p>
+											Progress: {current.toLocaleString()} / {goal.toLocaleString()}
+											{percent}%
+										</p>
+										<Progress value={clampPercent(current, goal)} class="w-75" />
+										{#if resourceGroup && resourceGroup.Resources.length > 0}
+											{@render resourceGoalBars(resourceGroup.Resources)}
+										{/if}
+										{#if event.progress.length > 1}
+											<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{:else if event.resourceProgress.length > 0}
+							<div class="event-progress">
+								{#each event.resourceProgress as resourceGroup}
+									<div class="mt-2">
+										{@render resourceGoalBars(resourceGroup.Resources)}
+										{#if event.resourceProgress.length > 1}
+											<p>
+												Faction{resourceGroup.FactionIds.length > 1 ? 's' : ''}: {formatFactionList(
+													resourceGroup.FactionIds,
+												)}
+											</p>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/if}
 					{/if}
 					{#if event.progressHistory.length > 0}
 						{@const progressHistoryCount = event.progressHistory.length}
@@ -78,15 +160,20 @@
 											{#each history.progress as faction}
 												{@const current = faction?.Current ?? 2}
 												{@const goal = faction?.Goal ?? 100}
-												{@const percent = (current / goal) * 100}
-												{@const factions = faction.FactionIds.map(
-													(id: number) => factionNames[id],
-												).join(', ')}
+												{@const percent = rawPercent(current, goal)}
+												{@const factions = formatFactionList(faction.FactionIds)}
+												{@const resourceGroup = findMatchingResourceGroup(
+													history.resourceProgress,
+													faction.FactionIds,
+												)}
 												<p>
 													{current.toLocaleString()} / {goal.toLocaleString()}
-													{Math.floor(percent)}%
+													{percent}%
 												</p>
-												<Progress value={percent} class="w-75" />
+												<Progress value={clampPercent(current, goal)} class="w-75" />
+												{#if resourceGroup && resourceGroup.Resources.length > 0}
+													{@render resourceGoalSummary(resourceGroup.Resources)}
+												{/if}
 												{#if history.progress.length > 1}
 													<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
 												{/if}
@@ -94,7 +181,6 @@
 											<span class="text-yellow-900">
 												{timeAgo(new Date(history.date))} ({formatDate(new Date(history.date))})
 											</span>
-											<!-- <pre>{JSON.stringify(history.progress, null, 2)}</pre> -->
 										</li>
 									{/each}
 								</ol>
@@ -121,6 +207,15 @@
 									)})
 								</span>
 							</p>
+							{#if event.resourceProgress.length > 0}
+								{#each event.resourceProgress as resourceGroup}
+									{@const prefix =
+										event.resourceProgress.length > 1
+											? `Final (${formatFactionList(resourceGroup.FactionIds)})`
+											: 'Final'}
+									{@render resourceGoalSummary(resourceGroup.Resources, prefix)}
+								{/each}
+							{/if}
 						</div>
 					{/if}
 				</div>

@@ -10,7 +10,12 @@ import {
 	parseValidDate,
 } from '#lib/server/api-security.ts';
 import { schema } from '#lib/server/db/schema.ts';
-import { buildWorldEventProgressHistory } from '#lib/server/world-event-progress.ts';
+import {
+	buildWorldEventProgressHistory,
+	computeWorldEventResourceProgress,
+	parseAlliances,
+	parseFactionResources,
+} from '#lib/server/world-event-progress.ts';
 import { desc, inArray, sql } from 'drizzle-orm';
 
 export const GET: RequestHandler = async () => {
@@ -117,6 +122,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		submitterId: number;
 	}
 
+	const factionResources = parseFactionResources(data.factions);
+	const alliances = parseAlliances(data.alliances);
+
 	const parsedEvents: ParsedWorldEvent[] = [];
 	if (data.events !== undefined && data.events !== null) {
 		if (!Array.isArray(data.events)) {
@@ -218,8 +226,32 @@ export const POST: RequestHandler = async ({ request }) => {
 
 			const transformedEvents = parsedEvents.map((event) => {
 				const previousEvent = previousEventsMap.get(event.id);
+				const previousResourceProgress = previousEvent?.resourceProgress ?? [];
+				const wasAlreadyCompleted =
+					previousEvent !== undefined && previousEvent.completeTime !== null;
+
+				const rawObjectivesForCalc =
+					Array.isArray(event.rawObjectives) && event.rawObjectives.length > 0
+						? event.rawObjectives
+						: (previousEvent?.rawObjectives ?? event.rawObjectives);
+
+				const computedResourceProgress = wasAlreadyCompleted
+					? null
+					: computeWorldEventResourceProgress({
+							rawObjectives: rawObjectivesForCalc,
+							eventProgress: event.progress,
+							allianceId: event.allianceId,
+							factionResources,
+							alliances,
+						});
+
+				const resourceProgress = wasAlreadyCompleted
+					? previousResourceProgress
+					: (computedResourceProgress ?? previousResourceProgress);
+
 				const progressHistory = buildWorldEventProgressHistory({
 					incomingProgress: event.progress,
+					incomingResourceProgress: computedResourceProgress,
 					incomingCompleteTime: event.completeTime,
 					previousEvent,
 					submitterId,
@@ -227,6 +259,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 				return {
 					...event,
+					resourceProgress,
 					progressHistory,
 				};
 			});
@@ -242,6 +275,7 @@ export const POST: RequestHandler = async ({ request }) => {
 						completeTime: sql`excluded.complete_time`,
 						completedFactions: sql`excluded.completed_factions`,
 						progress: sql`excluded.progress`,
+						resourceProgress: sql`excluded.resource_progress`,
 						progressHistory: sql`excluded.progress_history`,
 						rewardBuff: sql`excluded.reward_buff`,
 						rewardBuffAmount: sql`excluded.reward_buff_amount`,

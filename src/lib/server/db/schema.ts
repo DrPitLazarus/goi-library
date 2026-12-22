@@ -14,6 +14,7 @@ import {
 	primaryKey,
 	foreignKey,
 } from 'drizzle-orm/pg-core';
+import type { WorldEventResourceProgressGroup } from '#lib/world-event-resources.ts';
 
 export const timestampColumns = {
 	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -403,8 +404,16 @@ export const worldEvent = pgTable(
 		completeTime: timestamp({ withTimezone: true }),
 		completedFactions: jsonb().$type<number[]>().default([]).notNull(),
 		progress: jsonb().$type<any[]>().default([]).notNull(),
+		resourceProgress: jsonb().$type<WorldEventResourceProgressGroup[]>().default([]).notNull(),
 		progressHistory: jsonb()
-			.$type<Array<{ date: string; submitterId: number; progress: any[] }>>()
+			.$type<
+				Array<{
+					date: string;
+					submitterId: number;
+					progress: any[];
+					resourceProgress?: WorldEventResourceProgressGroup[];
+				}>
+			>()
 			.default([])
 			.notNull(),
 		rewards: jsonb().$type<any[]>().default([]),
