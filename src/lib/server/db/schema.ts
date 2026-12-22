@@ -15,6 +15,7 @@ import {
 	foreignKey,
 } from 'drizzle-orm/pg-core';
 import type { WorldEventResourceProgressGroup } from '#lib/world-event-resources.ts';
+import type { WorldEventItemLog } from '#lib/world-event-timing.ts';
 
 export const timestampColumns = {
 	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -401,6 +402,8 @@ export const worldEvent = pgTable(
 		imageId: integer().notNull(),
 		startTime: timestamp({ withTimezone: true }).notNull(),
 		endTime: timestamp({ withTimezone: true }).notNull(),
+		originalStartTime: timestamp({ withTimezone: true }),
+		originalEndTime: timestamp({ withTimezone: true }),
 		completeTime: timestamp({ withTimezone: true }),
 		completedFactions: jsonb().$type<number[]>().default([]).notNull(),
 		progress: jsonb().$type<any[]>().default([]).notNull(),
@@ -420,9 +423,11 @@ export const worldEvent = pgTable(
 		rewardBuff: varchar({ length: 128 }).notNull(),
 		rewardBuffAmount: real().notNull(),
 		rewardBuffHours: real().notNull(),
+		rewardModifier: integer().default(0).notNull(),
 		rewardMultiplier: real().notNull(),
 		durationModifier: real().notNull(),
 		originalDurationSeconds: integer().notNull(),
+		logs: jsonb().$type<WorldEventItemLog[]>().default([]).notNull(),
 		eventType: varchar({ length: 64 }).notNull(),
 		allianceId: integer().notNull(),
 		submitterId: integer(),

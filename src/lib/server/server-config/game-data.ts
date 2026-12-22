@@ -328,6 +328,34 @@ export async function getLatestWorldLocations() {
 	return rows.map((row) => row.data);
 }
 
+export interface RawWorldItem {
+	Id?: number;
+	Name?: string;
+	Type?: string | number;
+	Amount?: number;
+	Cost?: number;
+	Duration?: number;
+}
+
+export async function getLatestWorldItems(): Promise<Map<number, RawWorldItem>> {
+	const result = new Map<number, RawWorldItem>();
+	const [latest] = await db
+		.select({ id: serverConfigVersion.id })
+		.from(serverConfigVersion)
+		.orderBy(desc(serverConfigVersion.id))
+		.limit(1);
+
+	if (!latest) return result;
+	const rows = await getServerConfigEntities<RawWorldItem>('WorldItem', latest.id);
+	for (const row of rows) {
+		const id = Number(row.data.Id);
+		if (Number.isInteger(id)) {
+			result.set(id, row.data);
+		}
+	}
+	return result;
+}
+
 interface RawCalculatorGunItem extends RawConfigItem {
 	Size?: string;
 	MaxAmmunition?: number;

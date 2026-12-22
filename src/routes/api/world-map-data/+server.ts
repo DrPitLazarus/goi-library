@@ -16,6 +16,13 @@ import {
 	parseAlliances,
 	parseFactionResources,
 } from '#lib/server/world-event-progress.ts';
+import { getLatestWorldItems } from '#lib/server/server-config/game-data.ts';
+import {
+	computeOriginalTimingBounds,
+	mergeWorldEventLogs,
+	normalizeWorldItemType,
+	type WorldEventItemLog,
+} from '#lib/world-event-timing.ts';
 import { desc, inArray, sql } from 'drizzle-orm';
 
 export const GET: RequestHandler = async () => {
@@ -114,9 +121,11 @@ export const POST: RequestHandler = async ({ request }) => {
 		rewardBuff: string;
 		rewardBuffAmount: number;
 		rewardBuffHours: number;
+		rewardModifier: number;
 		rewardMultiplier: number;
 		durationModifier: number;
 		originalDurationSeconds: number;
+		logs: WorldEventItemLog[];
 		eventType: string;
 		allianceId: number;
 		submitterId: number;
@@ -124,6 +133,32 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const factionResources = parseFactionResources(data.factions);
 	const alliances = parseAlliances(data.alliances);
+
+	const parseEventLogs = (rawLogs: unknown): WorldEventItemLog[] => {
+		if (!Array.isArray(rawLogs)) return [];
+		const out: WorldEventItemLog[] = [];
+		for (const entry of rawLogs) {
+			if (!isRecord(entry) || !isSafeInt(entry.ItemId)) continue;
+			const parsedTime = parseValidDate(entry.Time);
+			if (!parsedTime) continue;
+			const itemObj = isRecord(entry.Item) ? entry.Item : null;
+			const itemType = itemObj ? normalizeWorldItemType(itemObj.Type) : null;
+			const itemName = itemObj && typeof itemObj.Name === 'string' ? itemObj.Name : undefined;
+			const itemAmount =
+				itemObj && typeof itemObj.Amount === 'number' && Number.isFinite(itemObj.Amount)
+					? itemObj.Amount
+					: undefined;
+			out.push({
+				userName: typeof entry.UserName === 'string' ? entry.UserName : '',
+				itemId: entry.ItemId,
+				time: parsedTime.toISOString(),
+				...(itemName !== undefined ? { itemName } : {}),
+				...(itemType !== null ? { itemType } : {}),
+				...(itemAmount !== undefined ? { itemAmount } : {}),
+			});
+		}
+		return out;
+	};
 
 	const parsedEvents: ParsedWorldEvent[] = [];
 	if (data.events !== undefined && data.events !== null) {
@@ -174,14 +209,47 @@ export const POST: RequestHandler = async ({ request }) => {
 				rewardBuff: typeof event.RewardBuff === 'string' ? event.RewardBuff : '',
 				rewardBuffAmount: typeof event.RewardBuffAmount === 'number' ? event.RewardBuffAmount : 0,
 				rewardBuffHours: typeof event.RewardBuffHours === 'number' ? event.RewardBuffHours : 0,
+				rewardModifier:
+					typeof event.RewardModifier === 'number' ? Math.trunc(event.RewardModifier) : 0,
 				rewardMultiplier: typeof event.RewardMultiplier === 'number' ? event.RewardMultiplier : 0,
 				durationModifier: typeof event.DurationModifier === 'number' ? event.DurationModifier : 0,
 				originalDurationSeconds:
 					typeof event.OriginalDurationSeconds === 'number' ? event.OriginalDurationSeconds : 0,
+				logs: parseEventLogs(event.Logs),
 				eventType: typeof event.EventType === 'string' ? event.EventType : '',
 				allianceId: typeof event.AllianceId === 'number' ? event.AllianceId : 0,
 				submitterId,
 			});
+		}
+	}
+
+	// Enrich any log entries missing WorldItem metadata using the latest server config.
+	const needsWorldItemLookup = parsedEvents.some((e) =>
+		e.logs.some((log) => log.itemType === undefined || log.itemAmount === undefined),
+	);
+	if (needsWorldItemLookup) {
+		const worldItems = await getLatestWorldItems();
+		if (worldItems.size > 0) {
+			for (const event of parsedEvents) {
+				event.logs = event.logs.map((log) => {
+					const item = worldItems.get(log.itemId);
+					if (!item) return log;
+					const resolvedType = log.itemType ?? normalizeWorldItemType(item.Type);
+					const resolvedName =
+						log.itemName ?? (typeof item.Name === 'string' ? item.Name : undefined);
+					const resolvedAmount =
+						log.itemAmount ??
+						(typeof item.Amount === 'number' && Number.isFinite(item.Amount)
+							? item.Amount
+							: undefined);
+					return {
+						...log,
+						...(resolvedName !== undefined ? { itemName: resolvedName } : {}),
+						...(resolvedType !== null ? { itemType: resolvedType } : {}),
+						...(resolvedAmount !== undefined ? { itemAmount: resolvedAmount } : {}),
+					};
+				});
+			}
 		}
 	}
 
@@ -257,8 +325,20 @@ export const POST: RequestHandler = async ({ request }) => {
 					submitterId,
 				});
 
+				const mergedLogs = mergeWorldEventLogs(event.logs, previousEvent?.logs);
+				const { originalStartTime, originalEndTime } = computeOriginalTimingBounds({
+					startTime: event.startTime,
+					originalDurationSeconds: event.originalDurationSeconds,
+					mergedLogs,
+					previousOriginalStartTime: previousEvent?.originalStartTime,
+					previousOriginalEndTime: previousEvent?.originalEndTime,
+				});
+
 				return {
 					...event,
+					originalStartTime,
+					originalEndTime,
+					logs: mergedLogs,
 					resourceProgress,
 					progressHistory,
 				};
@@ -272,6 +352,9 @@ export const POST: RequestHandler = async ({ request }) => {
 					set: {
 						updatedAt: sql`now()`,
 						startTime: sql`excluded.start_time`,
+						endTime: sql`excluded.end_time`,
+						originalStartTime: sql`excluded.original_start_time`,
+						originalEndTime: sql`excluded.original_end_time`,
 						completeTime: sql`excluded.complete_time`,
 						completedFactions: sql`excluded.completed_factions`,
 						progress: sql`excluded.progress`,
@@ -280,9 +363,11 @@ export const POST: RequestHandler = async ({ request }) => {
 						rewardBuff: sql`excluded.reward_buff`,
 						rewardBuffAmount: sql`excluded.reward_buff_amount`,
 						rewardBuffHours: sql`excluded.reward_buff_hours`,
+						rewardModifier: sql`excluded.reward_modifier`,
 						rewardMultiplier: sql`excluded.reward_multiplier`,
 						durationModifier: sql`excluded.duration_modifier`,
 						originalDurationSeconds: sql`excluded.original_duration_seconds`,
+						logs: sql`excluded.logs`,
 					},
 				});
 		}

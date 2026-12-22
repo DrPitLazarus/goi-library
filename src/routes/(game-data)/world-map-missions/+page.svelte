@@ -6,6 +6,8 @@
 		formatWorldMapResourceName,
 		type WorldEventResourceGoal,
 	} from '#lib/world-event-resources.ts';
+	import { computeWorldEventTiming, describeWorldEventItemLog } from '#lib/world-event-timing.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
 
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import { Progress } from '#lib/components/ui/progress/index.ts';
@@ -27,6 +29,15 @@
 	function rawPercent(current: number, goal: number): number {
 		if (goal <= 0) return 0;
 		return Math.floor((current / goal) * 100);
+	}
+	function formatShift(seconds: number): string {
+		const abs = Math.abs(seconds);
+		const sign = seconds > 0 ? '+' : '-';
+		return `${sign}${formatDuration(abs)}`;
+	}
+
+	function formatMultiplier(mult: number): string {
+		return `${mult.toFixed(2)}×`;
 	}
 </script>
 
@@ -86,25 +97,83 @@
 	<Card.Root id="mission-card" class="my-4">
 		<Card.Content>
 			{#each data.worldEvents.results as event}
-				{@const isStarted = event.startTime <= new Date()}
-				{@const isEnded = event.endTime <= new Date()}
+				{@const timing = computeWorldEventTiming(event)}
+				{@const isStarted = timing.startTime <= new Date()}
+				{@const isEnded = timing.endTime <= new Date()}
 				{@const isEventTypeAllianceGoal = event.eventType === 'AllianceGoal'}
 				<div class="event-entry">
-					<h3 class="event-name">
-						{isEventTypeAllianceGoal ? `${diamondSymbol} ${event.name}` : `${event.name}`}
-					</h3>
+					<div class="flex flex-wrap items-center gap-2">
+						<h3 class="event-name">
+							{isEventTypeAllianceGoal ? `${diamondSymbol} ${event.name}` : `${event.name}`}
+						</h3>
+						{#if timing.hasStartAdjustment}
+							<Badge variant="outline" class="text-xs">
+								{timing.startShiftSeconds < 0
+									? `Started ${formatDuration(Math.abs(timing.startShiftSeconds))} early`
+									: `Start delayed ${formatDuration(timing.startShiftSeconds)}`}
+							</Badge>
+						{/if}
+						{#if timing.hasDurationAdjustment}
+							<Badge
+								variant="outline"
+								class="text-xs {(timing.durationDeltaSeconds ?? 0) >= 0
+									? 'text-green-500'
+									: 'text-amber-500'}"
+							>
+								{#if timing.durationDeltaSeconds !== null && Math.abs(timing.durationDeltaSeconds) >= 60}
+									Duration {formatShift(timing.durationDeltaSeconds)} ({formatMultiplier(
+										timing.durationMultiplier,
+									)})
+								{:else}
+									Duration {formatMultiplier(timing.durationMultiplier)}
+								{/if}
+							</Badge>
+						{/if}
+						{#if timing.hasRewardAdjustment}
+							<Badge variant="outline" class="text-xs">
+								Reward {formatMultiplier(timing.rewardMultiplier)}
+							</Badge>
+						{/if}
+					</div>
 					<p class="event-objectives">
 						{event.objectives}{#if !event.objectives.trim().endsWith('.')}.{/if}
 					</p>
-					<p class="event-time">
-						<span class="text-yellow-900">
-							Start{isStarted ? 'ed' : 'ing'}
-							{timeAgo(event.startTime)}, End{isEnded ? 'ed' : 's'}
-							{timeAgo(event.endTime)} ({formatDate(event.startTime)} to {formatDate(
-								event.endTime,
-							)}) ID: {event.id.toLocaleString()}
-						</span>
-					</p>
+					<div class="event-time space-y-0.5 text-sm text-muted-foreground">
+						<p>
+							<span>
+								Start{isStarted ? 'ed' : 'ing'}
+								{timeAgo(timing.startTime)} ({formatDate(timing.startTime)})
+							</span>
+							{#if timing.hasStartAdjustment && timing.originalStartTime}
+								<span class="ml-1 text-xs">
+									(was {formatDate(timing.originalStartTime)})
+								</span>
+							{/if}
+						</p>
+						<p>
+							<span>
+								End{isEnded ? 'ed' : 's'}
+								{timeAgo(timing.endTime)} ({formatDate(timing.endTime)})
+							</span>
+							{#if timing.endShiftSeconds !== null && Math.abs(timing.endShiftSeconds) >= 60 && timing.originalEndTime}
+								<span class="ml-1 text-xs">
+									(was {formatDate(timing.originalEndTime)})
+								</span>
+							{:else if timing.endTimeDerivedFromModifier}
+								<span class="ml-1 text-xs">(estimated from duration modifier)</span>
+							{/if}
+							<span class="ml-2">
+								Duration: {formatDuration(
+									timing.actualDurationSeconds,
+								)}{#if timing.hasDurationAdjustment && timing.originalDurationSeconds > 0}
+									<span class="text-xs">
+										(base {formatDuration(timing.originalDurationSeconds)})
+									</span>
+								{/if}
+							</span>
+							<span class="ml-2">ID: {event.id.toLocaleString()}</span>
+						</p>
+					</div>
 					{#if event.completeTime === null && isStarted && event.type !== 'WorldEventControlLocationsAtEndObjective'}
 						{#if event.progress.length > 0}
 							<div class="event-progress">
@@ -188,7 +257,7 @@
 						</div>
 					{/if}
 					{#if event.completeTime !== null}
-						{@const duration = (event.completeTime.getTime() - event.startTime.getTime()) / 1000}
+						{@const duration = (event.completeTime.getTime() - timing.startTime.getTime()) / 1000}
 						<div class="event-completed">
 							{#if event.completedFactions.length > 0}
 								{@const factions = event.completedFactions
@@ -216,6 +285,26 @@
 									{@render resourceGoalSummary(resourceGroup.Resources, prefix)}
 								{/each}
 							{/if}
+						</div>
+					{/if}
+					{#if event.logs && event.logs.length > 0}
+						<div class="event-coin-logs mt-1">
+							<details>
+								<summary class="text-sm">
+									Coin Activity ({event.logs.length.toLocaleString()})
+								</summary>
+								<ul class="mt-1 ml-6 list-disc text-sm text-muted-foreground">
+									{#each event.logs as log (`${log.time}|${log.userName}|${log.itemId}`)}
+										<li>
+											<span class="text-foreground">{log.userName || 'Unknown'}</span>
+											used {describeWorldEventItemLog(log)}
+											<span class="text-xs">
+												— {timeAgo(new Date(log.time))} ({formatDate(new Date(log.time))})
+											</span>
+										</li>
+									{/each}
+								</ul>
+							</details>
 						</div>
 					{/if}
 				</div>
