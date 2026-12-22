@@ -101,6 +101,7 @@
 	let build = $state<ShipBuildState>(untrack(() => resolveBuildFromUrl()));
 	let highlightedSlot = $state<string | null>(null);
 	let copied = $state(false);
+	let sharingLink = $state(false);
 	let savedBuildsOpen = $state(false);
 	let pvpDisabledNotice = $state(false);
 	let savedBuilds = $state<SavedShipBuild[]>([]);
@@ -135,7 +136,7 @@
 			params.set('v', String(entry.versionId));
 		}
 		params.set('b', entry.encoded);
-		return `${page.url.pathname}?${params.toString()}`;
+		return `/ship-builder?${params.toString()}`;
 	}
 
 	function handleSaveCurrentBuild() {
@@ -184,8 +185,28 @@
 		}
 	}
 
+	async function requestShortShareUrl(
+		encoded: string,
+		versionId: number | null,
+	): Promise<string | null> {
+		try {
+			const res = await fetch('/api/ship-builder/share', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ encoded, versionId }),
+			});
+			if (!res.ok) return null;
+			const json = (await res.json()) as { url?: unknown };
+			return typeof json.url === 'string' && json.url ? json.url : null;
+		} catch {
+			return null;
+		}
+	}
+
 	async function handleCopySavedShareLink(entry: SavedShipBuild): Promise<boolean> {
-		const url = `${page.url.origin}${buildSavedShareUrl(entry)}`;
+		const fallbackUrl = `${page.url.origin}${buildSavedShareUrl(entry)}`;
+		const shortUrl = await requestShortShareUrl(entry.encoded, entry.versionId);
+		const url = shortUrl ?? fallbackUrl;
 		try {
 			await navigator.clipboard.writeText(url);
 			return true;
@@ -306,7 +327,7 @@
 		if (build.shipId > 0) {
 			params.set('b', encodeShipBuild(build));
 		}
-		return params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		return params.size > 0 ? `/ship-builder?${params.toString()}` : '/ship-builder';
 	}
 
 	function syncUrl(immediate = false) {
@@ -317,7 +338,11 @@
 		const run = () => {
 			lastSyncedB = build.shipId > 0 ? encodeShipBuild(build) : '';
 			const target = buildShareUrl();
-			void goto(target, { shallow: true, replace: true, state: page.state });
+			if (page.url.pathname === '/ship-builder') {
+				void goto(target, { shallow: true, replace: true, state: page.state });
+			} else {
+				void goto(target, { replace: true });
+			}
 		};
 		if (immediate) {
 			run();
@@ -416,9 +441,34 @@
 	}
 
 	async function copyShareLink() {
-		const url = `${page.url.origin}${buildShareUrl()}`;
+		const fallbackUrl = `${page.url.origin}${buildShareUrl()}`;
+		let targetUrl = fallbackUrl;
+
+		if (build.shipId > 0) {
+			const encoded = encodeShipBuild(build);
+			const initialEncoded = encodeShipBuild(data.initialBuild);
+			const selectedVersionId = data.serverConfig.selectedVersion?.id ?? null;
+			const latestVersionId = data.serverConfig.latestVersion?.id ?? null;
+			const versionId =
+				selectedVersionId !== null && selectedVersionId !== latestVersionId
+					? selectedVersionId
+					: null;
+
+			if (data.shortCode && encoded === initialEncoded && !page.url.searchParams.get('v')) {
+				targetUrl = `${page.url.origin}/ship-builder/${data.shortCode}`;
+			} else {
+				sharingLink = true;
+				try {
+					const shortUrl = await requestShortShareUrl(encoded, versionId);
+					if (shortUrl) targetUrl = shortUrl;
+				} finally {
+					sharingLink = false;
+				}
+			}
+		}
+
 		try {
-			await navigator.clipboard.writeText(url);
+			await navigator.clipboard.writeText(targetUrl);
 			copied = true;
 			setTimeout(() => {
 				copied = false;
@@ -607,8 +657,8 @@
 		latestVersionId={data.serverConfig.latestVersion?.id ?? null}
 	/>
 	<div class="ml-auto flex flex-wrap items-center gap-2">
-		<Button variant="default" size="sm" onclick={copyShareLink}>
-			{copied ? 'Copied!' : 'Copy Share Link'}
+		<Button variant="default" size="sm" disabled={sharingLink} onclick={copyShareLink}>
+			{sharingLink ? 'Copying...' : copied ? 'Copied!' : 'Copy Share Link'}
 		</Button>
 		<Button
 			variant="outline"
