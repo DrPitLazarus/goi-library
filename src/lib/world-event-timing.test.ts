@@ -123,13 +123,20 @@ describe('mergeWorldEventLogs and computeOriginalTimingBounds', () => {
 });
 
 describe('computeWorldEventTiming', () => {
-	it('reports early start and extended duration accurately', () => {
+	it('reports early start and extended duration accurately when endTime matches modifier', () => {
+		const startTime = new Date('2026-12-20T10:00:00.000Z');
+		const originalDurationSeconds = 2 * 86_400; // 172800s
+		const adjustedDurationSeconds = Math.round(
+			originalDurationSeconds * getWorldEventDurationMultiplier(120),
+		);
+		const endTime = new Date(startTime.getTime() + adjustedDurationSeconds * 1000);
+
 		const timing = computeWorldEventTiming({
-			startTime: new Date('2026-12-20T10:00:00.000Z'),
-			endTime: new Date('2026-12-22T21:00:00.000Z'),
+			startTime,
+			endTime,
 			originalStartTime: new Date('2026-12-20T12:00:00.000Z'),
 			originalEndTime: new Date('2026-12-22T12:00:00.000Z'),
-			originalDurationSeconds: 2 * 86_400,
+			originalDurationSeconds,
 			durationModifier: 120,
 			rewardModifier: 60,
 			rewardMultiplier: 1.04,
@@ -138,13 +145,29 @@ describe('computeWorldEventTiming', () => {
 		expect(timing.hasStartAdjustment).toBe(true);
 		expect(timing.startShiftSeconds).toBe(-7200);
 		expect(timing.hasDurationAdjustment).toBe(true);
-		expect(timing.durationDeltaSeconds).toBe(11 * 3600);
-		expect(timing.endShiftSeconds).toBe(9 * 3600);
+		expect(timing.durationDeltaSeconds).toBe(adjustedDurationSeconds - originalDurationSeconds);
+		expect(timing.endShiftSeconds).toBe(adjustedDurationSeconds - originalDurationSeconds - 7200);
 		expect(timing.hasRewardAdjustment).toBe(true);
 		expect(timing.endTimeDerivedFromModifier).toBe(false);
+		expect(timing.isEndTimeConfident).toBe(true);
 	});
 
-	it('derives adjusted end time when stored end_time is stale against durationModifier', () => {
+	it('marks endTime unconfident when stored end_time disagrees with durationModifier', () => {
+		// Mirrors event 869 where stored end_time reflects an older modifier value.
+		const timing = computeWorldEventTiming({
+			startTime: new Date('2026-12-15T00:00:49.000Z'),
+			endTime: new Date('2026-12-19T00:13:42.214Z'),
+			originalDurationSeconds: 259_140,
+			durationModifier: 128,
+			rewardMultiplier: 1,
+		});
+
+		expect(timing.endTimeDerivedFromModifier).toBe(false);
+		expect(timing.isEndTimeConfident).toBe(false);
+		expect(timing.hasDurationAdjustment).toBe(true);
+	});
+
+	it('derives adjusted end time and marks unconfident when stored end_time is stale against durationModifier', () => {
 		const startTime = new Date('2026-12-20T12:00:00.000Z');
 		const originalDurationSeconds = 2 * 86_400; // 172800s
 		const staleEndTime = new Date(startTime.getTime() + originalDurationSeconds * 1000);
@@ -158,6 +181,7 @@ describe('computeWorldEventTiming', () => {
 		});
 
 		expect(timing.endTimeDerivedFromModifier).toBe(true);
+		expect(timing.isEndTimeConfident).toBe(false);
 		expect(timing.hasDurationAdjustment).toBe(true);
 		expect(timing.actualDurationSeconds).toBeGreaterThan(originalDurationSeconds);
 		expect(timing.durationDeltaSeconds).toBeGreaterThan(0);
@@ -183,9 +207,7 @@ describe('computeWorldEventTiming', () => {
 	it('formats coin item log entries cleanly', () => {
 		expect(
 			describeWorldEventItemLog({
-				userName: 'Alice',
 				itemId: 1,
-				time: '2026-12-20T10:00:00.000Z',
 				itemName: 'Rush',
 				itemType: 'ReduceEventActivateTime',
 				itemAmount: 60,
@@ -193,9 +215,7 @@ describe('computeWorldEventTiming', () => {
 		).toBe('Rush (start 60m earlier)');
 		expect(
 			describeWorldEventItemLog({
-				userName: 'Alice',
 				itemId: 2,
-				time: '2026-12-20T10:00:00.000Z',
 				itemName: 'Delay',
 				itemType: 'ReduceEventActivateTime',
 				itemAmount: -30,
@@ -203,9 +223,7 @@ describe('computeWorldEventTiming', () => {
 		).toBe('Delay (delay start 30m)');
 		expect(
 			describeWorldEventItemLog({
-				userName: 'Bob',
 				itemId: 3,
-				time: '2026-12-20T10:00:00.000Z',
 				itemName: 'Extend',
 				itemType: 'AddEventDuration',
 				itemAmount: 25,

@@ -68,7 +68,7 @@ export function getWorldEventRewardMultiplier(rewardModifier: number): number {
  * Positive values mean the start was moved earlier; negative values mean it was delayed.
  */
 export function getTotalStartReductionMinutes(
-	logs: WorldEventItemLog[] | undefined | null,
+	logs: Array<Pick<WorldEventItemLog, 'itemType' | 'itemAmount'>> | undefined | null,
 ): number {
 	if (!logs || logs.length === 0) return 0;
 	let total = 0;
@@ -172,6 +172,8 @@ export interface WorldEventTimingSummary {
 	durationDeltaSeconds: number | null;
 	/** True if DB endTime looked stale (matched originalDuration while durationModifier != 0). */
 	endTimeDerivedFromModifier: boolean;
+	/** True when raw endTime agrees with originalDuration * durationMultiplier (within tolerance). */
+	isEndTimeConfident: boolean;
 	rewardMultiplier: number;
 	hasStartAdjustment: boolean;
 	hasDurationAdjustment: boolean;
@@ -179,6 +181,7 @@ export interface WorldEventTimingSummary {
 }
 
 const SHIFT_THRESHOLD_SECONDS = 60;
+const END_TIME_CONFIDENCE_TOLERANCE_SECONDS = 120;
 
 export function computeWorldEventTiming(event: {
 	startTime: Date;
@@ -189,7 +192,7 @@ export function computeWorldEventTiming(event: {
 	durationModifier: number;
 	rewardModifier?: number;
 	rewardMultiplier: number;
-	logs?: WorldEventItemLog[];
+	logs?: Array<Pick<WorldEventItemLog, 'itemType' | 'itemAmount'>>;
 }): WorldEventTimingSummary {
 	const startTime = event.startTime;
 	const rawEndTime = event.endTime;
@@ -254,6 +257,12 @@ export function computeWorldEventTiming(event: {
 			? event.rewardMultiplier
 			: getWorldEventRewardMultiplier(event.rewardModifier ?? 0);
 
+	const isEndTimeConfident =
+		!endTimeDerivedFromModifier &&
+		(expectedDurationSeconds === null ||
+			Math.abs(rawDurationSeconds - expectedDurationSeconds) <=
+				END_TIME_CONFIDENCE_TOLERANCE_SECONDS);
+
 	return {
 		startTime,
 		endTime,
@@ -267,6 +276,7 @@ export function computeWorldEventTiming(event: {
 		expectedDurationSeconds,
 		durationDeltaSeconds,
 		endTimeDerivedFromModifier,
+		isEndTimeConfident,
 		rewardMultiplier,
 		hasStartAdjustment: Math.abs(startShiftSeconds) >= SHIFT_THRESHOLD_SECONDS,
 		hasDurationAdjustment:
@@ -277,7 +287,9 @@ export function computeWorldEventTiming(event: {
 	};
 }
 
-export function describeWorldEventItemLog(log: WorldEventItemLog): string {
+export function describeWorldEventItemLog(
+	log: Pick<WorldEventItemLog, 'itemId' | 'itemName' | 'itemType' | 'itemAmount'>,
+): string {
 	const name = log.itemName || `Item #${log.itemId}`;
 	if (log.itemType === 'ReduceEventActivateTime' && typeof log.itemAmount === 'number') {
 		if (log.itemAmount > 0) return `${name} (start ${log.itemAmount}m earlier)`;

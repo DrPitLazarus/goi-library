@@ -98,8 +98,8 @@
 		<Card.Content>
 			{#each data.worldEvents.results as event}
 				{@const timing = computeWorldEventTiming(event)}
-				{@const isStarted = timing.startTime <= new Date()}
-				{@const isEnded = timing.endTime <= new Date()}
+				{@const isStarted = event.startTime <= new Date()}
+				{@const isEnded = event.endTime <= new Date()}
 				{@const isEventTypeAllianceGoal = event.eventType === 'AllianceGoal'}
 				<div class="event-entry">
 					<div class="flex flex-wrap items-center gap-2">
@@ -114,14 +114,18 @@
 							</Badge>
 						{/if}
 						{#if timing.hasDurationAdjustment}
+							{@const durationBadgeDelta =
+								event.durationModifier !== 0 && timing.expectedDurationSeconds !== null
+									? timing.expectedDurationSeconds - timing.originalDurationSeconds
+									: timing.durationDeltaSeconds}
 							<Badge
 								variant="outline"
-								class="text-xs {(timing.durationDeltaSeconds ?? 0) >= 0
+								class="text-xs {(durationBadgeDelta ?? event.durationModifier) >= 0
 									? 'text-green-500'
 									: 'text-amber-500'}"
 							>
-								{#if timing.durationDeltaSeconds !== null && Math.abs(timing.durationDeltaSeconds) >= 60}
-									Duration {formatShift(timing.durationDeltaSeconds)} ({formatMultiplier(
+								{#if durationBadgeDelta !== null && Math.abs(durationBadgeDelta) >= 60}
+									Duration {formatShift(durationBadgeDelta)} ({formatMultiplier(
 										timing.durationMultiplier,
 									)})
 								{:else}
@@ -138,42 +142,15 @@
 					<p class="event-objectives">
 						{event.objectives}{#if !event.objectives.trim().endsWith('.')}.{/if}
 					</p>
-					<div class="event-time space-y-0.5 text-sm text-muted-foreground">
-						<p>
-							<span>
-								Start{isStarted ? 'ed' : 'ing'}
-								{timeAgo(timing.startTime)} ({formatDate(timing.startTime)})
-							</span>
-							{#if timing.hasStartAdjustment && timing.originalStartTime}
-								<span class="ml-1 text-xs">
-									(was {formatDate(timing.originalStartTime)})
-								</span>
-							{/if}
-						</p>
-						<p>
-							<span>
-								End{isEnded ? 'ed' : 's'}
-								{timeAgo(timing.endTime)} ({formatDate(timing.endTime)})
-							</span>
-							{#if timing.endShiftSeconds !== null && Math.abs(timing.endShiftSeconds) >= 60 && timing.originalEndTime}
-								<span class="ml-1 text-xs">
-									(was {formatDate(timing.originalEndTime)})
-								</span>
-							{:else if timing.endTimeDerivedFromModifier}
-								<span class="ml-1 text-xs">(estimated from duration modifier)</span>
-							{/if}
-							<span class="ml-2">
-								Duration: {formatDuration(
-									timing.actualDurationSeconds,
-								)}{#if timing.hasDurationAdjustment && timing.originalDurationSeconds > 0}
-									<span class="text-xs">
-										(base {formatDuration(timing.originalDurationSeconds)})
-									</span>
-								{/if}
-							</span>
-							<span class="ml-2">ID: {event.id.toLocaleString()}</span>
-						</p>
-					</div>
+					<p class="event-time">
+						<span class="text-yellow-900">
+							Start{isStarted ? 'ed' : 'ing'}
+							{timeAgo(event.startTime)}, End{isEnded ? 'ed' : 's'}
+							{timeAgo(event.endTime)} ({formatDate(event.startTime)} to {formatDate(
+								event.endTime,
+							)}) ID: {event.id.toLocaleString()}
+						</span>
+					</p>
 					{#if event.completeTime === null && isStarted && event.type !== 'WorldEventControlLocationsAtEndObjective'}
 						{#if event.progress.length > 0}
 							<div class="event-progress">
@@ -257,7 +234,7 @@
 						</div>
 					{/if}
 					{#if event.completeTime !== null}
-						{@const duration = (event.completeTime.getTime() - timing.startTime.getTime()) / 1000}
+						{@const duration = (event.completeTime.getTime() - event.startTime.getTime()) / 1000}
 						<div class="event-completed">
 							{#if event.completedFactions.length > 0}
 								{@const factions = event.completedFactions
@@ -294,10 +271,9 @@
 									Coin Activity ({event.logs.length.toLocaleString()})
 								</summary>
 								<ul class="mt-1 ml-6 list-disc text-sm text-muted-foreground">
-									{#each event.logs as log (`${log.time}|${log.userName}|${log.itemId}`)}
+									{#each event.logs as log, idx (`${log.time}|${log.itemId}|${idx}`)}
 										<li>
-											<span class="text-foreground">{log.userName || 'Unknown'}</span>
-											used {describeWorldEventItemLog(log)}
+											<span class="text-foreground">{describeWorldEventItemLog(log)}</span>
 											<span class="text-xs">
 												— {timeAgo(new Date(log.time))} ({formatDate(new Date(log.time))})
 											</span>
