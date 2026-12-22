@@ -1,0 +1,1 @@
+{"version":3,"file":"_page.ts.js","names":[],"sources":["../../../../src/routes/+page.ts"],"sourcesContent":["import type { PageLoad } from './$types';\n\nexport const load = (async () => {\n\treturn {\n\t\ttitle: 'Home',\n\t};\n}) satisfies PageLoad;\n"],"mappings":";AAEA,IAAa,QAAQ,YAAY;CAChC,OAAO,EACN,OAAO,OACR;AACD"}
