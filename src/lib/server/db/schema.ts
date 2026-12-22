@@ -493,6 +493,14 @@ export const serverConfigChange = pgTable(
 	(table) => [index('scc_version_type_idx').on(table.versionId, table.entityType)],
 );
 
+export const shipBuildLink = pgTable('ship_build_link', {
+	code: varchar('code', { length: 12 }).primaryKey(),
+	contentHash: varchar('content_hash', { length: 64 }).notNull().unique(),
+	encoded: text('encoded').notNull(),
+	versionId: integer('version_id'),
+	createdAt: timestampColumns.createdAt,
+});
+
 export const schema = {
 	cachedRepository,
 	cachedRepositoryFloatConstant,
@@ -518,4 +526,5 @@ export const schema = {
 	serverConfigVersion,
 	serverConfigEntity,
 	serverConfigChange,
+	shipBuildLink,
 };
