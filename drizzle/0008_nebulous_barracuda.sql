@@ -1,0 +1,1 @@
+ALTER TABLE "customkit_player_loadout" ADD COLUMN "auth_token_hash" varchar(64);

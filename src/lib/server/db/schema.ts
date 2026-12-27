@@ -515,6 +515,44 @@ export const shipBuildLink = pgTable('ship_build_link', {
 	createdAt: timestampColumns.createdAt,
 });
 
+export const customkitModel = pgTable(
+	'customkit_model',
+	{
+		...timestampColumns,
+		modelId: varchar('model_id', { length: 64 }).primaryKey(),
+		sha256: varchar('sha256', { length: 64 }).notNull().unique(),
+		displayName: varchar('display_name', { length: 128 }).notNull(),
+		format: varchar('format', { length: 24 }).notNull(),
+		fileSize: integer('file_size').notNull(),
+		storageKey: varchar('storage_key', { length: 255 }).notNull(),
+		uploaderId: integer('uploader_id').notNull(),
+		uploaderSteamId: varchar('uploader_steam_id', { length: 32 }),
+		metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}).notNull(),
+		isPublic: boolean('is_public').notNull().default(false),
+		isBanned: boolean('is_banned').notNull().default(false),
+		lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }).notNull().defaultNow(),
+	},
+	(table) => [
+		index('customkit_model_public_idx').on(table.isPublic, table.isBanned),
+		index('customkit_model_last_accessed_idx').on(table.lastAccessedAt),
+	],
+);
+
+export const customkitPlayerLoadout = pgTable('customkit_player_loadout', {
+	...timestampColumns,
+	userId: integer('user_id').primaryKey(),
+	steamId: varchar('steam_id', { length: 32 }),
+	authTokenHash: varchar('auth_token_hash', { length: 64 }),
+	modelId: varchar('model_id', { length: 64 }),
+	metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}).notNull(),
+});
+
+export const customkitBannedSteam = pgTable('customkit_banned_steam', {
+	createdAt: timestampColumns.createdAt,
+	steamId: varchar('steam_id', { length: 32 }).primaryKey(),
+	reason: varchar('reason', { length: 255 }),
+});
+
 export const schema = {
 	cachedRepository,
 	cachedRepositoryFloatConstant,
@@ -541,4 +579,7 @@ export const schema = {
 	serverConfigEntity,
 	serverConfigChange,
 	shipBuildLink,
+	customkitModel,
+	customkitPlayerLoadout,
+	customkitBannedSteam,
 };

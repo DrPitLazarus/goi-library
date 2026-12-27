@@ -16,6 +16,12 @@ export default defineConfig({
 			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
 			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
 			adapter: adapter(),
+
+			// Non-browser game clients (UnityWebRequest) send multipart/form-data and DELETE to /api/customkit/*
+			// without a browser Origin header. Page form routes still enforce same-origin CSRF in hooks.server.ts.
+			csrf: {
+				trustedOrigins: ['*'],
+			},
 		}),
 	],
 });
