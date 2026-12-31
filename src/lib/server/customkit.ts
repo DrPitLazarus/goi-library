@@ -257,7 +257,11 @@ export function validateModelPayload(format: string, buffer: Buffer): string | n
 			return 'AssetBundle uploads are disabled on this server (use .glb or .glb.gz).';
 		}
 		const head = buffer.subarray(0, 8).toString('ascii');
-		if (!head.startsWith('UnityFS') && !head.startsWith('UnityRaw') && !head.startsWith('UnityWeb')) {
+		if (
+			!head.startsWith('UnityFS') &&
+			!head.startsWith('UnityRaw') &&
+			!head.startsWith('UnityWeb')
+		) {
 			return 'Invalid Unity AssetBundle header.';
 		}
 		return null;
@@ -426,7 +430,10 @@ export async function verifyClientAuthAndOwnership(
 		if (existing.length > 0 && existing[0].authTokenHash) {
 			const storedBuf = Buffer.from(existing[0].authTokenHash, 'utf8');
 			const providedBuf = Buffer.from(authTokenHash, 'utf8');
-			if (storedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(storedBuf, providedBuf)) {
+			if (
+				storedBuf.length !== providedBuf.length ||
+				!crypto.timingSafeEqual(storedBuf, providedBuf)
+			) {
 				console.warn(`[CustomKit Auth] 403 Token mismatch for userId=${userId}.`);
 				return {
 					ok: false,
@@ -527,9 +534,12 @@ export async function cleanupOrphanedModels(
 		freedBytes += item.fileSize;
 	}
 
-	await db
-		.delete(customkitModel)
-		.where(inArray(customkitModel.modelId, stale.map((s) => s.modelId)));
+	await db.delete(customkitModel).where(
+		inArray(
+			customkitModel.modelId,
+			stale.map((s) => s.modelId),
+		),
+	);
 
 	return { deletedCount: stale.length, freedBytes };
 }

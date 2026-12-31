@@ -57,7 +57,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">CustomKit Admin</h1>
-			<p class="text-muted-foreground text-sm">
+			<p class="text-sm text-muted-foreground">
 				Manage uploaded player models, public server catalog, storage quota, and bans.
 			</p>
 		</div>
@@ -69,12 +69,14 @@
 	</div>
 
 	{#if form?.error}
-		<div class="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-4 py-3 text-sm">
+		<div
+			class="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+		>
 			{form.error}
 		</div>
 	{/if}
 	{#if form?.message}
-		<div class="border-border bg-secondary/40 rounded-md border px-4 py-3 text-sm">
+		<div class="rounded-md border border-border bg-secondary/40 px-4 py-3 text-sm">
 			{form.message}
 		</div>
 	{/if}
@@ -84,7 +86,8 @@
 			<Card.Header>
 				<Card.Title>Admin Secret Not Configured</Card.Title>
 				<Card.Description>
-					Set <code>CUSTOMKIT_ADMIN_SECRET</code> in your <code>.env</code> / Coolify environment variables and restart the server to enable <code>/admin/customkit</code>.
+					Set <code>CUSTOMKIT_ADMIN_SECRET</code> in your <code>.env</code> / Coolify environment
+					variables and restart the server to enable <code>/admin/customkit</code>.
 				</Card.Description>
 			</Card.Header>
 		</Card.Root>
@@ -92,7 +95,9 @@
 		<Card.Root class="mx-auto max-w-md">
 			<Card.Header>
 				<Card.Title>Admin Sign In</Card.Title>
-				<Card.Description>Enter your <code>CUSTOMKIT_ADMIN_SECRET</code> to manage CustomKit.</Card.Description>
+				<Card.Description>
+					Enter your <code>CUSTOMKIT_ADMIN_SECRET</code> to manage CustomKit.
+				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<form method="POST" action="?/login" use:enhance class="space-y-4">
@@ -122,14 +127,15 @@
 					</Card.Title>
 				</Card.Header>
 				<Card.Content class="space-y-2">
-					<div class="bg-secondary h-2 w-full overflow-hidden rounded-full">
+					<div class="h-2 w-full overflow-hidden rounded-full bg-secondary">
 						<div
 							class="h-full transition-all {usagePercent >= 90 ? 'bg-destructive' : 'bg-primary'}"
 							style="width: {usagePercent}%"
 						></div>
 					</div>
-					<p class="text-muted-foreground truncate text-xs" title={data.stats.storageDir}>
-						{usagePercent}% used &middot; Max upload {formatBytes(data.stats.maxUploadBytes)} &middot; {data.stats.storageDir}
+					<p class="truncate text-xs text-muted-foreground" title={data.stats.storageDir}>
+						{usagePercent}% used &middot; Max upload {formatBytes(data.stats.maxUploadBytes)} &middot;
+						{data.stats.storageDir}
 					</p>
 				</Card.Content>
 			</Card.Root>
@@ -163,13 +169,15 @@
 							bind:value={cleanupDays}
 							class="w-20"
 						/>
-						<span class="text-muted-foreground text-xs">days</span>
+						<span class="text-xs text-muted-foreground">days</span>
 						<Button type="submit" variant="outline" size="sm">Prune Unused</Button>
 					</form>
 					<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-						<span class="text-muted-foreground text-xs">
+						<span class="text-xs text-muted-foreground">
 							Uploads: {data.stats.uploadLimit === 0 ? '∞' : `${data.stats.uploadLimit}/hr`}
-							&middot; Trusted ({data.stats.trustedUserCount}): {data.stats.trustedUploadLimit === 0 ? '∞' : `${data.stats.trustedUploadLimit}/hr`}
+							&middot; Trusted ({data.stats.trustedUserCount}): {data.stats.trustedUploadLimit === 0
+								? '∞'
+								: `${data.stats.trustedUploadLimit}/hr`}
 						</span>
 						<form method="POST" action="?/clearRateLimits" use:enhance>
 							<Button type="submit" variant="outline" size="sm">Reset Limits</Button>
@@ -186,7 +194,8 @@
 					<div>
 						<Card.Title>Models ({filteredModels.length})</Card.Title>
 						<Card.Description>
-							Toggle Public to feature models in the in-game Server Catalog, or Ban/Delete unwanted files.
+							Toggle Public to feature models in the in-game Server Catalog, or Ban/Delete unwanted
+							files.
 						</Card.Description>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
@@ -197,7 +206,7 @@
 							class="w-60"
 						/>
 						<div class="flex flex-wrap gap-1">
-							{#each (['all', 'public', 'private', 'equipped', 'banned'] as const) as f}
+							{#each ['all', 'public', 'private', 'equipped', 'banned'] as const as f}
 								<Button
 									size="sm"
 									variant={statusFilter === f ? 'default' : 'outline'}
@@ -212,11 +221,13 @@
 			</Card.Header>
 			<Card.Content>
 				{#if filteredModels.length === 0}
-					<p class="text-muted-foreground py-6 text-center text-sm">No models match the current filter.</p>
+					<p class="py-6 text-center text-sm text-muted-foreground">
+						No models match the current filter.
+					</p>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-left text-sm">
-							<thead class="border-border text-muted-foreground border-b text-xs uppercase">
+							<thead class="border-b border-border text-xs text-muted-foreground uppercase">
 								<tr>
 									<th class="py-2 pr-3">Model</th>
 									<th class="py-2 pr-3">Format / Size</th>
@@ -226,12 +237,12 @@
 									<th class="py-2 text-right">Actions</th>
 								</tr>
 							</thead>
-							<tbody class="divide-border divide-y">
+							<tbody class="divide-y divide-border">
 								{#each filteredModels as m (m.modelId)}
 									<tr class="align-middle">
 										<td class="py-3 pr-3">
 											<div class="font-medium">{m.displayName}</div>
-											<div class="text-muted-foreground font-mono text-xs" title={m.sha256}>
+											<div class="font-mono text-xs text-muted-foreground" title={m.sha256}>
 												{m.sha256.slice(0, 12)}...
 											</div>
 										</td>
@@ -252,7 +263,7 @@
 												<span>User #{m.uploaderId}</span>
 											{/if}
 											{#if m.uploaderSteamId}
-												<div class="text-muted-foreground font-mono">{m.uploaderSteamId}</div>
+												<div class="font-mono text-muted-foreground">{m.uploaderSteamId}</div>
 											{/if}
 										</td>
 										<td class="py-3 pr-3">
@@ -269,7 +280,7 @@
 												{/if}
 											</div>
 										</td>
-										<td class="text-muted-foreground py-3 pr-3 text-xs whitespace-nowrap">
+										<td class="py-3 pr-3 text-xs whitespace-nowrap text-muted-foreground">
 											{formatDate(m.lastAccessedAt)}
 										</td>
 										<td class="py-3 text-right">
@@ -319,16 +330,19 @@
 			<Card.Header>
 				<Card.Title>Player Loadouts ({data.loadouts.length})</Card.Title>
 				<Card.Description>
-					Equipped models and client token locks. Use Reset Token if a player wiped their CustomKit.cfg.
+					Equipped models and client token locks. Use Reset Token if a player wiped their
+					CustomKit.cfg.
 				</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				{#if data.loadouts.length === 0}
-					<p class="text-muted-foreground py-4 text-center text-sm">No player loadouts recorded yet.</p>
+					<p class="py-4 text-center text-sm text-muted-foreground">
+						No player loadouts recorded yet.
+					</p>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-left text-sm">
-							<thead class="border-border text-muted-foreground border-b text-xs uppercase">
+							<thead class="border-b border-border text-xs text-muted-foreground uppercase">
 								<tr>
 									<th class="py-2 pr-3">Player</th>
 									<th class="py-2 pr-3">SteamID</th>
@@ -338,16 +352,19 @@
 									<th class="py-2 text-right">Actions</th>
 								</tr>
 							</thead>
-							<tbody class="divide-border divide-y">
+							<tbody class="divide-y divide-border">
 								{#each data.loadouts as l (l.userId)}
 									<tr class="align-middle">
 										<td class="py-2.5 pr-3">
 											<div class="flex flex-wrap items-center gap-1.5">
 												{#if l.playerName}
-													<a href="/players/{l.userId}" class="font-medium underline hover:opacity-80">
+													<a
+														href="/players/{l.userId}"
+														class="font-medium underline hover:opacity-80"
+													>
 														{l.playerName}
 													</a>
-													<span class="text-muted-foreground text-xs"> (#{l.userId})</span>
+													<span class="text-xs text-muted-foreground"> (#{l.userId})</span>
 												{:else}
 													<span class="font-medium">User #{l.userId}</span>
 												{/if}
@@ -356,14 +373,16 @@
 												{/if}
 											</div>
 										</td>
-										<td class="text-muted-foreground py-2.5 pr-3 font-mono text-xs">
+										<td class="py-2.5 pr-3 font-mono text-xs text-muted-foreground">
 											{l.steamId ?? '—'}
 										</td>
 										<td class="py-2.5 pr-3 text-xs">
 											{#if l.modelId}
 												<div class="font-medium">{l.modelDisplayName ?? 'Unknown'}</div>
 												<div class="flex flex-wrap items-center gap-1.5">
-													<span class="text-muted-foreground font-mono">{l.modelId.slice(0, 12)}...</span>
+													<span class="font-mono text-muted-foreground">
+														{l.modelId.slice(0, 12)}...
+													</span>
 													{#if l.faceEnabled === false}
 														<Badge variant="outline">Face Off</Badge>
 													{:else if l.faceExpression}
@@ -381,7 +400,7 @@
 												{l.hasAuthToken ? 'Bound' : 'Unbound'}
 											</Badge>
 										</td>
-										<td class="text-muted-foreground py-2.5 pr-3 text-xs whitespace-nowrap">
+										<td class="py-2.5 pr-3 text-xs whitespace-nowrap text-muted-foreground">
 											{formatDate(l.updatedAt)}
 										</td>
 										<td class="py-2.5 text-right">
@@ -420,7 +439,9 @@
 		<Card.Root>
 			<Card.Header>
 				<Card.Title>Banned SteamIDs ({data.bannedSteam.length})</Card.Title>
-				<Card.Description>Block abusive accounts from uploading or syncing custom models.</Card.Description>
+				<Card.Description>
+					Block abusive accounts from uploading or syncing custom models.
+				</Card.Description>
 			</Card.Header>
 			<Card.Content class="space-y-4">
 				<form method="POST" action="?/banSteam" use:enhance class="flex flex-wrap items-end gap-3">
@@ -448,15 +469,17 @@
 				</form>
 
 				{#if data.bannedSteam.length > 0}
-					<div class="divide-border divide-y rounded-md border">
+					<div class="divide-y divide-border rounded-md border">
 						{#each data.bannedSteam as b (b.steamId)}
 							<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
 								<div>
 									<span class="font-mono font-medium">{b.steamId}</span>
 									{#if b.reason}
-										<span class="text-muted-foreground ml-2 text-xs">— {b.reason}</span>
+										<span class="ml-2 text-xs text-muted-foreground">— {b.reason}</span>
 									{/if}
-									<span class="text-muted-foreground ml-2 text-xs">({formatDate(b.createdAt)})</span>
+									<span class="ml-2 text-xs text-muted-foreground">
+										({formatDate(b.createdAt)})
+									</span>
 								</div>
 								<form method="POST" action="?/unbanSteam" use:enhance>
 									<input type="hidden" name="steamId" value={b.steamId} />

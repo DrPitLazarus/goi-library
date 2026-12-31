@@ -17,11 +17,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	}
 
 	const userIds = Array.from(
-		new Set(
-			body.userIds
-				.map((id) => Number(id))
-				.filter((id) => Number.isInteger(id) && id > 0),
-		),
+		new Set(body.userIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)),
 	).slice(0, 100);
 
 	if (userIds.length === 0) {
@@ -64,7 +60,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			format: row.format,
 			fileSize: row.fileSize,
 			downloadUrl: buildDownloadUrl(url.origin, row.modelId),
-			updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
+			updatedAt:
+				row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
 			metadata: mergedMeta,
 		};
 	}

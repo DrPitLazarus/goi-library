@@ -59,10 +59,11 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 	// Resolve GoI player names for uploaders & loadouts from the player table when available
 	const allUserIds = Array.from(
-		new Set([
-			...modelRows.map((m) => m.uploaderId),
-			...loadoutRows.map((l) => l.userId),
-		].filter((id) => Number.isInteger(id) && id > 0)),
+		new Set(
+			[...modelRows.map((m) => m.uploaderId), ...loadoutRows.map((l) => l.userId)].filter(
+				(id) => Number.isInteger(id) && id > 0,
+			),
+		),
 	);
 
 	const playerNameById = new Map<number, string>();
@@ -165,7 +166,9 @@ function requireSession(cookies: Parameters<PageServerLoad>[0]['cookies']): bool
 export const actions: Actions = {
 	login: async ({ request, cookies }) => {
 		if (!getAdminSecret()) {
-			return fail(500, { error: 'CUSTOMKIT_ADMIN_SECRET is not configured in server environment.' });
+			return fail(500, {
+				error: 'CUSTOMKIT_ADMIN_SECRET is not configured in server environment.',
+			});
 		}
 		const formData = await request.formData();
 		const secret = String(formData.get('secret') ?? '');
@@ -194,7 +197,9 @@ export const actions: Actions = {
 	togglePublic: async ({ request, cookies }) => {
 		if (!requireSession(cookies)) return fail(401, { error: 'Unauthorized.' });
 		const formData = await request.formData();
-		const modelId = String(formData.get('modelId') ?? '').trim().toLowerCase();
+		const modelId = String(formData.get('modelId') ?? '')
+			.trim()
+			.toLowerCase();
 		const isPublic = formData.get('isPublic') === 'true';
 		if (!isValidSha256(modelId)) return fail(400, { error: 'Invalid modelId.' });
 
@@ -202,13 +207,19 @@ export const actions: Actions = {
 			.update(customkitModel)
 			.set({ isPublic, updatedAt: sql`NOW()` })
 			.where(eq(customkitModel.modelId, modelId));
-		return { message: isPublic ? 'Published model to server catalog.' : 'Removed model from public catalog.' };
+		return {
+			message: isPublic
+				? 'Published model to server catalog.'
+				: 'Removed model from public catalog.',
+		};
 	},
 
 	banModel: async ({ request, cookies }) => {
 		if (!requireSession(cookies)) return fail(401, { error: 'Unauthorized.' });
 		const formData = await request.formData();
-		const modelId = String(formData.get('modelId') ?? '').trim().toLowerCase();
+		const modelId = String(formData.get('modelId') ?? '')
+			.trim()
+			.toLowerCase();
 		if (!isValidSha256(modelId)) return fail(400, { error: 'Invalid modelId.' });
 
 		const rows = await db
@@ -233,7 +244,9 @@ export const actions: Actions = {
 	unbanModel: async ({ request, cookies }) => {
 		if (!requireSession(cookies)) return fail(401, { error: 'Unauthorized.' });
 		const formData = await request.formData();
-		const modelId = String(formData.get('modelId') ?? '').trim().toLowerCase();
+		const modelId = String(formData.get('modelId') ?? '')
+			.trim()
+			.toLowerCase();
 		if (!isValidSha256(modelId)) return fail(400, { error: 'Invalid modelId.' });
 
 		await db.delete(customkitModel).where(eq(customkitModel.modelId, modelId));
@@ -243,7 +256,9 @@ export const actions: Actions = {
 	deleteModel: async ({ request, cookies }) => {
 		if (!requireSession(cookies)) return fail(401, { error: 'Unauthorized.' });
 		const formData = await request.formData();
-		const modelId = String(formData.get('modelId') ?? '').trim().toLowerCase();
+		const modelId = String(formData.get('modelId') ?? '')
+			.trim()
+			.toLowerCase();
 		if (!isValidSha256(modelId)) return fail(400, { error: 'Invalid modelId.' });
 
 		const rows = await db
@@ -292,17 +307,17 @@ export const actions: Actions = {
 		if (!requireSession(cookies)) return fail(401, { error: 'Unauthorized.' });
 		const formData = await request.formData();
 		const steamId = String(formData.get('steamId') ?? '').trim();
-		const reason = String(formData.get('reason') ?? '').trim().slice(0, 255) || null;
+		const reason =
+			String(formData.get('reason') ?? '')
+				.trim()
+				.slice(0, 255) || null;
 		if (!/^\d{5,24}$/.test(steamId)) {
 			return fail(400, { error: 'Invalid SteamID (expected digits only).' });
 		}
-		await db
-			.insert(customkitBannedSteam)
-			.values({ steamId, reason })
-			.onConflictDoUpdate({
-				target: customkitBannedSteam.steamId,
-				set: { reason },
-			});
+		await db.insert(customkitBannedSteam).values({ steamId, reason }).onConflictDoUpdate({
+			target: customkitBannedSteam.steamId,
+			set: { reason },
+		});
 		return { message: `Banned SteamID ${steamId}.` };
 	},
 

@@ -130,14 +130,14 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (!/^\d{10,24}$/.test(steamId)) {
 			return Response.json({ error: 'Invalid steamId.' }, { status: 400 });
 		}
-		const reason = String(body.reason ?? '').trim().slice(0, 255) || null;
-		await db
-			.insert(customkitBannedSteam)
-			.values({ steamId, reason })
-			.onConflictDoUpdate({
-				target: customkitBannedSteam.steamId,
-				set: { reason },
-			});
+		const reason =
+			String(body.reason ?? '')
+				.trim()
+				.slice(0, 255) || null;
+		await db.insert(customkitBannedSteam).values({ steamId, reason }).onConflictDoUpdate({
+			target: customkitBannedSteam.steamId,
+			set: { reason },
+		});
 		return Response.json({ ok: true, steamId, banned: true });
 	}
 
