@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+	computeResourceBreakdown,
+	computeTerritoryResources,
 	findMatchingResourceGroup,
 	formatWorldMapResourceName,
 	normalizeWorldMapResource,
+	sumTerritoryResourcesForFactions,
 } from '../world-event-resources.ts';
 import {
 	buildWorldEventProgressHistory,
@@ -39,6 +42,108 @@ describe('world-event-resources helpers', () => {
 		];
 		expect(findMatchingResourceGroup(groups, [2, 3, 1])).toEqual(groups[0]);
 		expect(findMatchingResourceGroup(groups, [4, 5, 6])).toBeNull();
+	});
+
+	it('computes per-faction and map-wide territory resources from territory states and WorldLocations', () => {
+		const locations = [
+			{ Id: 1, Resources: [{ Resource: 'FARMS', Count: 3 }] },
+			{ Id: 2, Resources: [{ Resource: 'OIL', Count: 4 }] },
+			{ Id: 3, Resources: [{ Resource: 0, Count: 2 }] }, // WATER
+			{ Id: 4, Resources: [{ Resource: 'MEDICINE', Count: 0 }] },
+			{ Id: 5, Resources: [{ Resource: 'MINE', Count: 2 }] },
+		];
+		const states = [
+			{
+				territoryId: 1,
+				factionId: 1,
+				allianceId: 10,
+				createdAt: new Date('2026-12-30T10:00:00Z'),
+			},
+			{
+				territoryId: 2,
+				factionId: 1,
+				allianceId: 10,
+				createdAt: new Date('2026-12-30T10:05:00Z'),
+			},
+			{
+				territoryId: 3,
+				factionId: 2,
+				allianceId: 10,
+				createdAt: new Date('2026-12-30T10:00:00Z'),
+			},
+			{
+				territoryId: 4,
+				factionId: 2,
+				allianceId: 10,
+				createdAt: new Date('2026-12-30T10:00:00Z'),
+			},
+			{
+				territoryId: 5,
+				factionId: 0, // Neutral ignored
+				allianceId: 0,
+				createdAt: new Date('2026-12-30T10:00:00Z'),
+			},
+		];
+
+		const snapshot = computeTerritoryResources(states, locations);
+		expect(snapshot.updatedAt).toBe('2026-12-30T10:05:00.000Z');
+		expect(snapshot.totalTerritories).toBe(4);
+		expect(snapshot.totalResources).toBe(9);
+		expect(snapshot.byFaction[1]).toEqual({
+			factionId: 1,
+			allianceId: 10,
+			territoryCount: 2,
+			resources: { WATER: 0, FARMS: 3, MINE: 0, OIL: 4, LUMBER: 0, MEDICINE: 0 },
+			totalResources: 7,
+		});
+		expect(snapshot.byFaction[2]).toEqual({
+			factionId: 2,
+			allianceId: 10,
+			territoryCount: 2,
+			resources: { WATER: 2, FARMS: 0, MINE: 0, OIL: 0, LUMBER: 0, MEDICINE: 0 },
+			totalResources: 2,
+		});
+		expect(snapshot.byFaction[0]).toBeUndefined();
+
+		const allianceSum = sumTerritoryResourcesForFactions(snapshot.byFaction, [2, 1, 1]);
+		expect(allianceSum).toEqual({
+			territoryCount: 4,
+			resources: { WATER: 2, FARMS: 3, MINE: 0, OIL: 4, LUMBER: 0, MEDICINE: 0 },
+			totalResources: 9,
+		});
+	});
+
+	it('splits resource totals into territory and mission portions with safe bar clamping', () => {
+		const normal = computeResourceBreakdown(70, 120, 30);
+		expect(normal.total).toBe(70);
+		expect(normal.goal).toBe(120);
+		expect(normal.fromTerritories).toBe(30);
+		expect(normal.fromMissions).toBe(40);
+		expect(normal.totalPercent).toBeCloseTo((70 * 100) / 120, 10);
+		expect(normal.territoryPercent).toBe(25);
+		expect(normal.missionPercent).toBeCloseTo((40 * 100) / 120, 10);
+
+		// Over-goal total caps bar at 100% while preserving territory share
+		expect(computeResourceBreakdown(130, 100, 30)).toEqual({
+			total: 130,
+			goal: 100,
+			fromTerritories: 30,
+			fromMissions: 100,
+			totalPercent: 100,
+			territoryPercent: 30,
+			missionPercent: 70,
+		});
+
+		// Snapshot skew where territories momentarily exceed mission total
+		expect(computeResourceBreakdown(28, 100, 31)).toEqual({
+			total: 28,
+			goal: 100,
+			fromTerritories: 31,
+			fromMissions: 0,
+			totalPercent: 28,
+			territoryPercent: 28,
+			missionPercent: 0,
+		});
 	});
 });
 

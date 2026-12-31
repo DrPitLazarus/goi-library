@@ -1,21 +1,35 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { diamondSymbol, factionNames, formatDate, formatDuration, timeAgo } from '#lib/shared.ts';
 	import {
+		computeResourceBreakdown,
 		findMatchingResourceGroup,
 		formatWorldMapResourceName,
+		sumTerritoryResourcesForFactions,
+		WORLD_MAP_RESOURCES,
+		type FactionTerritoryResources,
 		type WorldEventResourceGoal,
 	} from '#lib/world-event-resources.ts';
 	import { computeWorldEventTiming, describeWorldEventItemLog } from '#lib/world-event-timing.ts';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
-
+	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
 	import { Progress } from '#lib/components/ui/progress/index.ts';
+	import * as Table from '#lib/components/ui/table/index.ts';
 
 	let { data } = $props();
 	let title = $derived(page.data.title);
+	let currentUrl = $derived(page.shallow?.url ?? page.url);
+	let showTerritoryResources = $derived(currentUrl.searchParams.get('territories') === '1');
+
 	let events = $derived(data.worldEvents.results);
 	let updatedAt = $derived(events[0]?.updatedAt ?? null);
+	let territoryResources = $derived(data.territoryResources);
+	let hasTerritoryResources = $derived(territoryResources.totalTerritories > 0);
+	let territoryUpdatedAt = $derived(
+		territoryResources.updatedAt ? new Date(territoryResources.updatedAt) : null,
+	);
 	let activeWarGoals = $derived(
 		events.filter((event) => event.completeTime === null && event.eventType === 'AllianceGoal'),
 	);
@@ -25,6 +39,84 @@
 	let completedMissions = $derived(events.filter((event) => event.completeTime !== null));
 
 	type WorldEvent = (typeof data.worldEvents.results)[number];
+
+	const factionTextClasses = [
+		'',
+		'font-semibold text-fjord',
+		'font-semibold text-anglea',
+		'font-semibold text-chaladon',
+		'font-semibold text-merchant',
+		'font-semibold text-arashi',
+		'font-semibold text-yesha',
+	];
+
+	let territoryFactionGroups = $derived.by(() => {
+		const entries = Object.values(territoryResources.byFaction).sort(
+			(a, b) => a.factionId - b.factionId,
+		);
+		const allianceBuckets = new Map<number, FactionTerritoryResources[]>();
+		const standalone: FactionTerritoryResources[] = [];
+
+		for (const entry of entries) {
+			if (entry.allianceId > 0) {
+				const list = allianceBuckets.get(entry.allianceId) ?? [];
+				list.push(entry);
+				allianceBuckets.set(entry.allianceId, list);
+			} else {
+				standalone.push(entry);
+			}
+		}
+
+		const groups: Array<{
+			key: string;
+			label: string | null;
+			factions: FactionTerritoryResources[];
+			subtotal: ReturnType<typeof sumTerritoryResourcesForFactions> | null;
+		}> = [];
+
+		const sortedAlliances = [...allianceBuckets.entries()].sort(
+			([, a], [, b]) => a[0].factionId - b[0].factionId,
+		);
+
+		for (const [allianceId, members] of sortedAlliances) {
+			if (members.length > 1) {
+				const memberIds = members.map((m) => m.factionId);
+				groups.push({
+					key: `alliance-${allianceId}`,
+					label: members
+						.map((m) => factionNames[m.factionId] ?? `Faction ${m.factionId}`)
+						.join(' / '),
+					factions: members,
+					subtotal: sumTerritoryResourcesForFactions(territoryResources.byFaction, memberIds),
+				});
+			} else {
+				standalone.push(...members);
+			}
+		}
+
+		if (standalone.length > 0) {
+			standalone.sort((a, b) => a.factionId - b.factionId);
+			groups.push({
+				key: 'standalone',
+				label: null,
+				factions: standalone,
+				subtotal: null,
+			});
+		}
+
+		return groups;
+	});
+
+	function toggleTerritoryResources() {
+		const next = !showTerritoryResources;
+		showTerritoryResources = next;
+		const params = new URLSearchParams(currentUrl.search);
+		if (next) params.set('territories', '1');
+		else params.delete('territories');
+		const target =
+			params.size > 0 ? `${currentUrl.pathname}?${params.toString()}` : currentUrl.pathname;
+		void goto(target, { shallow: true, replace: true, state: page.state });
+	}
 
 	function formatFactionList(factionIds: unknown): string {
 		if (!Array.isArray(factionIds)) return '';
@@ -51,11 +143,30 @@
 	}
 </script>
 
-{#snippet resourceGoalBars(resources: WorldEventResourceGoal[])}
+{#snippet resourceGoalBars(resources: WorldEventResourceGoal[], factionIds?: number[])}
+	{@const groupTerritories =
+		showTerritoryResources && hasTerritoryResources && factionIds && factionIds.length > 0
+			? sumTerritoryResourcesForFactions(territoryResources.byFaction, factionIds)
+			: null}
+	{#if groupTerritories}
+		<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block h-2 w-2 rounded-full bg-sky-500"></span>
+				Territories ({groupTerritories.territoryCount} controlled)
+			</span>
+			<span class="inline-flex items-center gap-1.5">
+				<span class="inline-block h-2 w-2 rounded-full bg-amber-500"></span>
+				Missions
+			</span>
+		</div>
+	{/if}
 	<div class="mt-2 grid max-w-3xl grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 md:grid-cols-3">
 		{#each resources as res (res.Resource)}
 			{@const isMet = res.Goal > 0 && res.Current >= res.Goal}
 			{@const pct = rawPercent(res.Current, res.Goal)}
+			{@const breakdown = groupTerritories
+				? computeResourceBreakdown(res.Current, res.Goal, groupTerritories.resources[res.Resource])
+				: null}
 			<div>
 				<p class="text-sm {isMet ? 'text-green-500' : ''}">
 					{formatWorldMapResourceName(res.Resource)}:
@@ -63,10 +174,41 @@
 					{pct}%{#if isMet}
 						✓{/if}
 				</p>
-				<Progress
-					value={clampPercent(res.Current, res.Goal)}
-					class="mt-1 w-full {isMet ? '[&>*]:bg-green-500' : ''}"
-				/>
+				{#if breakdown}
+					<div
+						role="progressbar"
+						aria-label={formatWorldMapResourceName(res.Resource)}
+						aria-valuemin={0}
+						aria-valuemax={res.Goal}
+						aria-valuenow={res.Current}
+						class="relative mt-1 flex h-2 w-full overflow-hidden rounded-full bg-primary/20"
+					>
+						{#if breakdown.territoryPercent > 0}
+							<div
+								class="h-full bg-sky-500 transition-all"
+								style:width="{breakdown.territoryPercent}%"
+							></div>
+						{/if}
+						{#if breakdown.missionPercent > 0}
+							<div
+								class="h-full bg-amber-500 transition-all"
+								style:width="{breakdown.missionPercent}%"
+							></div>
+						{/if}
+					</div>
+					<p class="mt-0.5 text-xs text-muted-foreground">
+						Territories: <span class="text-sky-400">
+							{breakdown.fromTerritories.toLocaleString()}
+						</span>
+						· Missions:
+						<span class="text-amber-400">{breakdown.fromMissions.toLocaleString()}</span>
+					</p>
+				{:else}
+					<Progress
+						value={clampPercent(res.Current, res.Goal)}
+						class="mt-1 w-full {isMet ? '[&>*]:bg-green-500' : ''}"
+					/>
+				{/if}
 			</div>
 		{/each}
 	</div>
@@ -162,7 +304,7 @@
 							</p>
 							<Progress value={clampPercent(current, goal)} class="w-75" />
 							{#if resourceGroup && resourceGroup.Resources.length > 0}
-								{@render resourceGoalBars(resourceGroup.Resources)}
+								{@render resourceGoalBars(resourceGroup.Resources, resourceGroup.FactionIds)}
 							{/if}
 							{#if event.progress.length > 1}
 								<p>Faction{faction.FactionIds.length > 1 ? 's' : ''}: {factions}</p>
@@ -174,7 +316,7 @@
 				<div class="event-progress">
 					{#each event.resourceProgress as resourceGroup}
 						<div class="mt-2">
-							{@render resourceGoalBars(resourceGroup.Resources)}
+							{@render resourceGoalBars(resourceGroup.Resources, resourceGroup.FactionIds)}
 							{#if event.resourceProgress.length > 1}
 								<p>
 									Faction{resourceGroup.FactionIds.length > 1 ? 's' : ''}: {formatFactionList(
@@ -308,12 +450,121 @@
 		{/if}
 	</p>
 
+	{#if hasTerritoryResources}
+		<div class="my-4 flex flex-wrap items-center gap-3">
+			<Button
+				variant={showTerritoryResources ? 'default' : 'outline'}
+				size="sm"
+				onclick={toggleTerritoryResources}
+			>
+				Territory Resource Breakdown
+			</Button>
+			{#if showTerritoryResources && territoryUpdatedAt}
+				<span class="text-xs text-muted-foreground">
+					Territory ownership updated {timeAgo(territoryUpdatedAt)} ({formatDate(
+						territoryUpdatedAt,
+					)})
+				</span>
+			{/if}
+		</div>
+	{/if}
+
 	{@render missionCard(
 		'active-war-goals',
 		'Active War Goals',
 		activeWarGoals,
 		'No active war goals.',
 	)}
+
+	{#if showTerritoryResources && hasTerritoryResources}
+		<Card.Root id="territory-resources" class="my-4">
+			<Card.Content>
+				<h2 class="mt-0!">
+					<a href="#territory-resources">Resources from Territory Ownership</a>
+				</h2>
+				<p class="mt-1 mb-3 text-sm text-muted-foreground">
+					Current resources granted by controlled territories on the world map, separate from
+					mission rewards.
+					{#if territoryUpdatedAt}
+						Territory ownership updated {timeAgo(territoryUpdatedAt)} ({formatDate(
+							territoryUpdatedAt,
+						)}).
+					{/if}
+				</p>
+				<div class="overflow-x-auto">
+					<Table.Root>
+						<Table.Header>
+							<Table.Row>
+								<Table.Head class="px-2">Faction</Table.Head>
+								<Table.Head class="px-2 text-right">Territories</Table.Head>
+								{#each WORLD_MAP_RESOURCES as resource (resource)}
+									<Table.Head class="px-2 text-right">
+										{formatWorldMapResourceName(resource)}
+									</Table.Head>
+								{/each}
+								<Table.Head class="px-2 text-right">Total</Table.Head>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each territoryFactionGroups as group (group.key)}
+								{#each group.factions as faction (faction.factionId)}
+									<Table.Row>
+										<Table.Cell class="px-2">
+											<span class={factionTextClasses[faction.factionId] ?? ''}>
+												{factionNames[faction.factionId] ?? `Faction ${faction.factionId}`}
+											</span>
+										</Table.Cell>
+										<Table.Cell class="px-2 text-right font-mono">
+											{faction.territoryCount.toLocaleString()}
+										</Table.Cell>
+										{#each WORLD_MAP_RESOURCES as resource (resource)}
+											<Table.Cell class="px-2 text-right font-mono">
+												{faction.resources[resource].toLocaleString()}
+											</Table.Cell>
+										{/each}
+										<Table.Cell class="px-2 text-right font-mono font-semibold">
+											{faction.totalResources.toLocaleString()}
+										</Table.Cell>
+									</Table.Row>
+								{/each}
+								{#if group.subtotal}
+									<Table.Row class="bg-muted/30 font-semibold">
+										<Table.Cell class="px-2">Alliance Subtotal</Table.Cell>
+										<Table.Cell class="px-2 text-right font-mono">
+											{group.subtotal.territoryCount.toLocaleString()}
+										</Table.Cell>
+										{#each WORLD_MAP_RESOURCES as resource (resource)}
+											<Table.Cell class="px-2 text-right font-mono">
+												{group.subtotal.resources[resource].toLocaleString()}
+											</Table.Cell>
+										{/each}
+										<Table.Cell class="px-2 text-right font-mono">
+											{group.subtotal.totalResources.toLocaleString()}
+										</Table.Cell>
+									</Table.Row>
+								{/if}
+							{/each}
+							<Table.Row class="border-t-2 font-semibold">
+								<Table.Cell class="px-2">Map Total</Table.Cell>
+								<Table.Cell class="px-2 text-right font-mono">
+									{territoryResources.totalTerritories.toLocaleString()}
+								</Table.Cell>
+								{#each WORLD_MAP_RESOURCES as resource (resource)}
+									<Table.Cell class="px-2 text-right font-mono">
+										{territoryResources.totalByResource[resource].toLocaleString()}
+									</Table.Cell>
+								{/each}
+								<Table.Cell class="px-2 text-right font-mono">
+									{territoryResources.totalResources.toLocaleString()}
+								</Table.Cell>
+							</Table.Row>
+						</Table.Body>
+					</Table.Root>
+				</div>
+			</Card.Content>
+		</Card.Root>
+	{/if}
+
 	{@render missionCard('active-missions', 'Active Missions', activeMissions, 'No active missions.')}
 	{@render missionCard(
 		'completed-missions',
