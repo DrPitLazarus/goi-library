@@ -1,0 +1,1 @@
+ALTER TABLE "world_event" ADD COLUMN "resource_progress" jsonb DEFAULT '[]'::jsonb NOT NULL;

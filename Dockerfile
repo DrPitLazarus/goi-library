@@ -7,6 +7,8 @@ ENV NODE_ENV=production
 COPY --chown=node:node build ./build
 COPY --chown=node:node package.json ./package.json
 
+RUN mkdir -p /data/customkit/models && chown -R node:node /data/customkit
+
 USER node
 
 EXPOSE 3000
