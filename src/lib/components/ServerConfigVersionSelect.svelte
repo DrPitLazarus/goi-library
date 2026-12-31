@@ -38,14 +38,16 @@
 		return parts.join(' ');
 	}
 
+	let currentUrl = $derived(page.shallow?.url ?? page.url);
+
 	function buildUrlForVersion(versionId: number | null): string {
-		const params = new URLSearchParams(page.url.search);
+		const params = new URLSearchParams(currentUrl.search);
 		if (versionId === null || versionId === latestVersionId) {
 			params.delete('v');
 		} else {
 			params.set('v', String(versionId));
 		}
-		return params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		return params.size > 0 ? `${currentUrl.pathname}?${params.toString()}` : currentUrl.pathname;
 	}
 
 	function handleVersionChange(value: string) {

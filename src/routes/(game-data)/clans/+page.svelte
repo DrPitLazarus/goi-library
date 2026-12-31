@@ -22,10 +22,22 @@
 	];
 
 	let { data } = $props();
-	let currentPage = $state(1);
-	let searchValue = $state('');
-	let sortValue = $state('');
-	let selectedSort = $state(sortOptions[0]);
+
+	function getPageFromUrl() {
+		const raw = page.url.searchParams.get('page');
+		return raw && /^[1-9]\d*$/.test(raw) ? Number(raw) : 1;
+	}
+
+	function getSelectedSortFromUrl() {
+		return (
+			sortOptions.find((option) => option.value === page.url.searchParams.get('sort'))?.value ??
+			sortOptions[0].value
+		);
+	}
+
+	let currentPage = $state(getPageFromUrl());
+	let searchValue = $state(page.url.searchParams.get('search') || '');
+	let selectedSort = $state(getSelectedSortFromUrl());
 
 	function handlePageChange(pageNumber: number) {
 		const newSearchParams = new URLSearchParams(page.url.search);
@@ -34,17 +46,13 @@
 	}
 
 	function updateValuesFromUrl() {
-		currentPage = parseInt(page.url.searchParams.get('page') ?? '1');
+		currentPage = getPageFromUrl();
 		searchValue = page.url.searchParams.get('search') || '';
-		sortValue = page.url.searchParams.get('sort') || 'commendations-desc';
-		selectedSort = sortOptions.find((option) => option.value === sortValue) || sortOptions[0];
+		selectedSort = getSelectedSortFromUrl();
 	}
 
-	updateValuesFromUrl();
-
 	let selectedSortLabel = $derived(
-		sortOptions.find((option) => option.value === selectedSort.value)?.label ||
-			sortOptions[0].label,
+		sortOptions.find((option) => option.value === selectedSort)?.label || sortOptions[0].label,
 	);
 
 	$effect(() => {
@@ -70,12 +78,12 @@
 			<Input
 				type="text"
 				name="search"
-				value={searchValue}
+				bind:value={searchValue}
 				placeholder="Search by tag or name"
 				class="basis-full sm:basis-1/2"
 			/>
 			<div class="flex basis-1/2 gap-2">
-				<Select.Root type="single" name="sort" bind:value={selectedSort.value}>
+				<Select.Root type="single" name="sort" bind:value={selectedSort}>
 					<Select.Trigger class="grow">
 						{selectedSortLabel}
 					</Select.Trigger>
@@ -113,7 +121,7 @@
 		<Pagination.Root
 			count={data.clans.items ?? 1}
 			perPage={data.clans.itemsPerPage}
-			page={currentPage}
+			bind:page={currentPage}
 			onPageChange={handlePageChange}
 			class="mt-4"
 		>

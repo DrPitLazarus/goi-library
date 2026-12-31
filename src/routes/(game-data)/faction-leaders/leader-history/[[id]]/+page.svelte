@@ -20,7 +20,6 @@
 		const formData = new FormData(formElement);
 		const search = formData.get('search')?.toString() ?? '';
 		goto(`/faction-leaders/leader-history?search=${encodeURIComponent(search)}`);
-		formElement.reset();
 	};
 
 	$effect(() => {
@@ -48,7 +47,7 @@
 						<Input
 							type="text"
 							name="search"
-							value={searchValue}
+							bind:value={searchValue}
 							placeholder="Search by player name"
 							class="grow"
 						/>

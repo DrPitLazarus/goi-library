@@ -54,24 +54,29 @@
 		return Number(raw);
 	}
 
+	let currentUrl = $derived(page.shallow?.url ?? page.url);
+
+	let defaultGunId = $derived(
+		(data.guns.find((g) => g.isPlayerGun) ?? data.guns[0] ?? null)?.id ?? null,
+	);
 	let urlGun = $derived.by(() => {
-		const parsed = parsePositiveIntParam(page.url.searchParams.get('gun'));
+		const parsed = parsePositiveIntParam(currentUrl.searchParams.get('gun'));
 		return parsed !== null ? (data.guns.find((g) => g.id === parsed) ?? null) : null;
 	});
 	let scope = $derived.by<'player' | 'all'>(() => {
-		const rawScope = page.url.searchParams.get('scope');
+		const rawScope = currentUrl.searchParams.get('scope');
 		if (rawScope === 'all') return 'all';
 		if (rawScope === 'player') return 'player';
 		if (urlGun && !urlGun.isPlayerGun) return 'all';
-		return data.initialScope;
+		return 'player';
 	});
-	let selectedGunId = $derived<number | null>(urlGun?.id ?? data.initialGunId);
+	let selectedGunId = $derived<number | null>(urlGun?.id ?? defaultGunId);
 	let selectedAmmoId = $derived.by<number | null>(() => {
-		const parsed = parsePositiveIntParam(page.url.searchParams.get('ammo'));
+		const parsed = parsePositiveIntParam(currentUrl.searchParams.get('ammo'));
 		if (parsed === null) return null;
 		return data.ammoTypes.some((a) => a.activationId === parsed) ? parsed : null;
 	});
-	let buffEnabled = $derived<boolean>(page.url.searchParams.get('buff') === '1');
+	let buffEnabled = $derived<boolean>(currentUrl.searchParams.get('buff') === '1');
 	let targetDistance = $state<number>(0);
 
 	let playerGuns = $derived(data.guns.filter((g) => g.isPlayerGun));
@@ -144,7 +149,7 @@
 		ammo?: number | null;
 		buff?: boolean;
 	}): string {
-		const params = new URLSearchParams(page.url.search);
+		const params = new URLSearchParams(currentUrl.search);
 
 		const nextScope = updates.scope !== undefined ? updates.scope : scope;
 		if (nextScope === 'player') params.delete('scope');
@@ -163,7 +168,7 @@
 		if (!nextBuff) params.delete('buff');
 		else params.set('buff', '1');
 
-		return params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		return params.size > 0 ? `${currentUrl.pathname}?${params.toString()}` : currentUrl.pathname;
 	}
 
 	function toggleBuff() {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
@@ -11,17 +12,21 @@
 
 	let { data } = $props();
 
+	let currentUrl = $derived(page.shallow?.url ?? page.url);
+
 	let categoryFilter = $derived.by<'all' | 'player' | 'npc'>(() => {
-		const raw = page.url.searchParams.get('category');
+		const raw = currentUrl.searchParams.get('category');
 		if (raw === 'player' || raw === 'npc') return raw;
 		return 'all';
 	});
-	let searchQuery = $derived(page.url.searchParams.get('q') ?? '');
+	let urlSearchQuery = $derived(currentUrl.searchParams.get('q') ?? '');
+	let searchQuery = $state(untrack(() => urlSearchQuery));
+	let lastSyncedQ = untrack(() => urlSearchQuery);
 
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function buildCurrentUrl(updates?: { category?: 'all' | 'player' | 'npc'; q?: string }): string {
-		const params = new URLSearchParams(page.url.search);
+		const params = new URLSearchParams(currentUrl.search);
 
 		const nextCategory = updates?.category !== undefined ? updates.category : categoryFilter;
 		if (!nextCategory || nextCategory === 'all') params.delete('category');
@@ -32,13 +37,17 @@
 		if (!nextQ) params.delete('q');
 		else params.set('q', nextQ);
 
-		return params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		return params.size > 0 ? `${currentUrl.pathname}?${params.toString()}` : currentUrl.pathname;
 	}
 
 	function setCategoryFilter(next: 'all' | 'player' | 'npc') {
 		if (categoryFilter === next) return;
 		categoryFilter = next;
-		goto(buildCurrentUrl({ category: next }), { shallow: true, replace: true, state: page.state });
+		void goto(buildCurrentUrl({ category: next }), {
+			shallow: true,
+			replace: true,
+			state: page.state,
+		});
 	}
 
 	function handleSearchInput() {
@@ -47,13 +56,27 @@
 		}
 		searchDebounceTimer = setTimeout(() => {
 			searchDebounceTimer = null;
-			goto(buildCurrentUrl({ q: searchQuery }), {
+			const trimmed = searchQuery.trim();
+			lastSyncedQ = trimmed;
+			void goto(buildCurrentUrl({ q: trimmed }), {
 				shallow: true,
 				replace: true,
 				state: page.state,
 			});
 		}, 200);
 	}
+
+	$effect(() => {
+		const nextQ = urlSearchQuery;
+		if (nextQ !== lastSyncedQ) {
+			lastSyncedQ = nextQ;
+			searchQuery = nextQ;
+			if (searchDebounceTimer) {
+				clearTimeout(searchDebounceTimer);
+				searchDebounceTimer = null;
+			}
+		}
+	});
 
 	$effect(() => {
 		data.serverConfig.selectedVersion?.id;

@@ -27,13 +27,17 @@
 		{ value: 'name-desc', label: 'Name Z-A' },
 	];
 
+	let getPageFromUrl = () => {
+		const raw = page.url.searchParams.get('page');
+		return raw && /^[1-9]\d*$/.test(raw) ? Number(raw) : 1;
+	};
+
 	let getSelectedSortFromUrl = () =>
 		sortOptions.find((option) => option.value === page.url.searchParams.get('sort'))?.value ??
 		sortOptions[0].value;
 
-	let currentPage = $state(1);
-	let searchValue = $state('');
-	let sortValue = '';
+	let currentPage = $state(getPageFromUrl());
+	let searchValue = $state(page.url.searchParams.get('search') || '');
 	let selectedSort = $state(getSelectedSortFromUrl()); // Also change sort in page.server.ts!
 
 	function handlePageChange(pageNumber: number) {
@@ -43,9 +47,8 @@
 	}
 
 	function updateValuesFromUrl() {
-		currentPage = parseInt(page.url.searchParams.get('page') ?? '1');
+		currentPage = getPageFromUrl();
 		searchValue = page.url.searchParams.get('search') || '';
-		sortValue = page.url.searchParams.get('sort') || '';
 		selectedSort = getSelectedSortFromUrl();
 	}
 
@@ -93,7 +96,7 @@
 			<Input
 				type="text"
 				name="search"
-				value={searchValue}
+				bind:value={searchValue}
 				placeholder="Search by name"
 				class="basis-full sm:basis-1/2"
 			/>
@@ -137,7 +140,7 @@
 		<Pagination.Root
 			count={data.players.items ?? 1}
 			perPage={data.players.itemsPerPage}
-			page={currentPage}
+			bind:page={currentPage}
 			onPageChange={handlePageChange}
 			class="mt-4"
 		>

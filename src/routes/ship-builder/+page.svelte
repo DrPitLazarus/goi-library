@@ -85,8 +85,10 @@
 		};
 	}
 
+	let currentUrl = $derived(page.shallow?.url ?? page.url);
+
 	function resolveBuildFromUrl(): ShipBuildState {
-		const rawB = page.url.searchParams.get('b');
+		const rawB = currentUrl.searchParams.get('b');
 		if (!rawB) return cloneBuild(data.initialBuild);
 		const decoded = decodeShipBuild(rawB);
 		return sanitizeShipBuild(
@@ -108,7 +110,8 @@
 	let savedStatus = $state<string | null>(null);
 	let urlDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastSyncedVersionId = untrack(() => data.serverConfig.selectedVersion?.id ?? null);
-	let lastSyncedB = untrack(() => page.url.searchParams.get('b') ?? '');
+	let lastSyncedShortCode = untrack(() => data.shortCode ?? null);
+	let lastSyncedB = untrack(() => currentUrl.searchParams.get('b') ?? '');
 
 	onMount(() => {
 		try {
@@ -204,7 +207,7 @@
 	}
 
 	async function handleCopySavedShareLink(entry: SavedShipBuild): Promise<boolean> {
-		const fallbackUrl = `${page.url.origin}${buildSavedShareUrl(entry)}`;
+		const fallbackUrl = `${currentUrl.origin}${buildSavedShareUrl(entry)}`;
 		const shortUrl = await requestShortShareUrl(entry.encoded, entry.versionId);
 		const url = shortUrl ?? fallbackUrl;
 		try {
@@ -227,9 +230,19 @@
 
 	$effect(() => {
 		const nextVersionId = data.serverConfig.selectedVersion?.id ?? null;
-		const nextB = page.url.searchParams.get('b') ?? '';
-		if (nextVersionId !== lastSyncedVersionId || nextB !== lastSyncedB) {
+		const nextShortCode = data.shortCode ?? null;
+		const nextB = currentUrl.searchParams.get('b') ?? '';
+		if (
+			nextVersionId !== lastSyncedVersionId ||
+			nextShortCode !== lastSyncedShortCode ||
+			nextB !== lastSyncedB
+		) {
+			if (urlDebounceTimer) {
+				clearTimeout(urlDebounceTimer);
+				urlDebounceTimer = null;
+			}
 			lastSyncedVersionId = nextVersionId;
+			lastSyncedShortCode = nextShortCode;
 			lastSyncedB = nextB;
 			build = resolveBuildFromUrl();
 		}
@@ -338,7 +351,7 @@
 		const run = () => {
 			lastSyncedB = build.shipId > 0 ? encodeShipBuild(build) : '';
 			const target = buildShareUrl();
-			if (page.url.pathname === '/ship-builder') {
+			if (currentUrl.pathname === '/ship-builder') {
 				void goto(target, { shallow: true, replace: true, state: page.state });
 			} else {
 				void goto(target, { replace: true });
@@ -441,7 +454,7 @@
 	}
 
 	async function copyShareLink() {
-		const fallbackUrl = `${page.url.origin}${buildShareUrl()}`;
+		const fallbackUrl = `${currentUrl.origin}${buildShareUrl()}`;
 		let targetUrl = fallbackUrl;
 
 		if (build.shipId > 0) {
@@ -454,8 +467,8 @@
 					? selectedVersionId
 					: null;
 
-			if (data.shortCode && encoded === initialEncoded && !page.url.searchParams.get('v')) {
-				targetUrl = `${page.url.origin}/ship-builder/${data.shortCode}`;
+			if (data.shortCode && encoded === initialEncoded && !currentUrl.searchParams.get('v')) {
+				targetUrl = `${currentUrl.origin}/ship-builder/${data.shortCode}`;
 			} else {
 				sharingLink = true;
 				try {
