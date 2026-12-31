@@ -4,6 +4,7 @@ import {
 	computeTerritoryResources,
 	findMatchingResourceGroup,
 	formatWorldMapResourceName,
+	normalizeWorldLocations,
 	normalizeWorldMapResource,
 	sumTerritoryResourcesForFactions,
 } from '../world-event-resources.ts';
@@ -31,6 +32,28 @@ describe('world-event-resources helpers', () => {
 		expect(formatWorldMapResourceName('FARMS')).toBe('Farms');
 		expect(formatWorldMapResourceName('OIL')).toBe('Oil');
 		expect(formatWorldMapResourceName('MEDICINE')).toBe('Medicine');
+	});
+
+	it('normalizes WorldLocation entities into sorted summaries with valid positive resources', () => {
+		const normalized = normalizeWorldLocations([
+			{
+				Id: 12,
+				Name: 'Beta',
+				Resources: [
+					{ Resource: 2, Count: 3 },
+					{ Resource: 'OIL', Count: 0 },
+				],
+			},
+			{ Id: 3, Name: 'Alpha', Resources: [{ Resource: 'farms', Count: 2 }] },
+			{ Id: 7, Name: 'Empty', Resources: [] },
+			{ Id: 'bad', Name: 'Ignored', Resources: [{ Resource: 'WATER', Count: 1 }] },
+		]);
+
+		expect(normalized).toEqual([
+			{ id: 3, name: 'Alpha', resources: [{ resource: 'FARMS', count: 2 }] },
+			{ id: 7, name: 'Empty', resources: [] },
+			{ id: 12, name: 'Beta', resources: [{ resource: 'MINE', count: 3 }] },
+		]);
 	});
 
 	it('matches resource groups regardless of faction ID order', () => {

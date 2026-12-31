@@ -204,6 +204,47 @@ export function computeResourceBreakdown(
 	};
 }
 
+export interface WorldLocationResource {
+	resource: WorldMapResource;
+	count: number;
+}
+
+export interface WorldLocationSummary {
+	id: number;
+	name: string;
+	resources: WorldLocationResource[];
+}
+
+export function normalizeWorldLocations(rawLocations: unknown[]): WorldLocationSummary[] {
+	const results: WorldLocationSummary[] = [];
+
+	for (const raw of rawLocations) {
+		if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+		const record = raw as Record<string, unknown>;
+		const id = typeof record.Id === 'number' ? record.Id : Number(record.Id);
+		if (!Number.isInteger(id)) continue;
+
+		const name = typeof record.Name === 'string' ? record.Name : '';
+		const resources: WorldLocationResource[] = [];
+
+		if (Array.isArray(record.Resources)) {
+			for (const entry of record.Resources) {
+				if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+				const resRecord = entry as Record<string, unknown>;
+				const resource = normalizeWorldMapResource(resRecord.Resource);
+				const count =
+					typeof resRecord.Count === 'number' ? resRecord.Count : Number(resRecord.Count);
+				if (!resource || !Number.isFinite(count) || count <= 0) continue;
+				resources.push({ resource, count });
+			}
+		}
+
+		results.push({ id, name, resources });
+	}
+
+	return results.sort((a, b) => a.id - b.id);
+}
+
 export function normalizeWorldMapResource(raw: unknown): WorldMapResource | null {
 	if (typeof raw === 'number' && Number.isInteger(raw)) {
 		return WORLD_MAP_RESOURCES[raw] ?? null;

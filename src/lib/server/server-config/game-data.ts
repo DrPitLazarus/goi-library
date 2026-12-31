@@ -4,6 +4,7 @@ import {
 	type CalculatorAmmo,
 	type CalculatorGun,
 } from '#lib/damage-calculator.ts';
+import { normalizeWorldLocations, type WorldLocationSummary } from '#lib/world-event-resources.ts';
 import { db } from '#lib/server/db/client.ts';
 import { serverConfigEntity, serverConfigVersion } from '../db/schema.ts';
 import { getServerConfigEntities } from './versions.ts';
@@ -314,6 +315,13 @@ export async function getAvatarClassSettingsForVersion(versionId: number) {
 		versionId,
 	);
 	return rows.map((row) => row.data);
+}
+
+export async function getWorldLocationsForVersion(
+	versionId: number,
+): Promise<WorldLocationSummary[]> {
+	const rows = await getServerConfigEntities<Record<string, unknown>>('WorldLocation', versionId);
+	return normalizeWorldLocations(rows.map((row) => row.data));
 }
 
 export async function getLatestWorldLocations() {
