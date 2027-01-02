@@ -54,4 +54,17 @@ describe('computeFieldDiffs', () => {
 			{ path: '[2]', oldValue: undefined, newValue: 4 },
 		]);
 	});
+
+	it('ignores 15th-digit floating-point formatting noise while reporting real changes', () => {
+		expect(
+			computeFieldDiffs(
+				{ Pos: { X: 2.43164992332458, Y: -0, Z: 1 } },
+				{ Pos: { X: 2.43164992332459, Y: 0, Z: 1.0000000000000002 } },
+			),
+		).toEqual([]);
+
+		expect(computeFieldDiffs({ X: 2.43164992332458 }, { X: 2.431650161743164 })).toEqual([
+			{ path: 'X', oldValue: 2.43164992332458, newValue: 2.431650161743164 },
+		]);
+	});
 });

@@ -4,6 +4,7 @@ import {
 	ConfigValidationError,
 	ENTITY_PREFIX,
 	getEntityKeyField,
+	normalizeCanonicalNumber,
 	normalizeConfigPayload,
 	REQUIRED_ENTITY_TYPES,
 	sha256Hex,
@@ -46,9 +47,41 @@ describe('canonicalStringify and sha256Hex', () => {
 			'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
 		);
 	});
+
+	it('normalizes floating-point serialization noise while preserving integers and real float32 changes', () => {
+		expect(normalizeCanonicalNumber(2.43164992332458)).toBe(2.43164992332);
+		expect(normalizeCanonicalNumber(2.43164992332459)).toBe(2.43164992332);
+		expect(normalizeCanonicalNumber(-2.43164992332458)).toBe(-2.43164992332);
+		expect(normalizeCanonicalNumber(-0)).toBe(0);
+		expect(normalizeCanonicalNumber(1.0000000000000002)).toBe(1);
+		expect(normalizeCanonicalNumber(9007199254740991)).toBe(9007199254740991);
+
+		const a = canonicalStringify({ X: 2.43164992332458, Id: 9007199254740991, Zero: -0 });
+		const b = canonicalStringify({ X: 2.43164992332459, Id: 9007199254740991, Zero: 0 });
+		expect(a).toBe(b);
+		expect(sha256Hex(a)).toBe(sha256Hex(b));
+
+		// Adjacent 32-bit float values (~1e-7 apart) must still hash differently
+		const nextFloat32 = canonicalStringify({ X: 2.431650161743164, Id: 9007199254740991, Zero: 0 });
+		expect(nextFloat32).not.toBe(a);
+	});
 });
 
 describe('normalizeConfigPayload', () => {
+	it('produces identical hashes for equivalent float32 payloads formatted differently at 15 digits', () => {
+		const payloadA = buildMinimalValidPayload();
+		const payloadB = buildMinimalValidPayload();
+		payloadA[`${ENTITY_PREFIX}ShipModel`] = [{ Id: 19, Offset: { X: 2.43164992332458 } }];
+		payloadB[`${ENTITY_PREFIX}ShipModel`] = [{ Id: 19, Offset: { X: 2.43164992332459 } }];
+
+		const resultA = normalizeConfigPayload(payloadA);
+		const resultB = normalizeConfigPayload(payloadB);
+		expect(resultA.contentHash).toBe(resultB.contentHash);
+		expect(resultA.entities.find((e) => e.entityType === 'ShipModel')?.dataHash).toBe(
+			resultB.entities.find((e) => e.entityType === 'ShipModel')?.dataHash,
+		);
+	});
+
 	it('normalizes valid payloads and ignores BadWord entries', () => {
 		const payload = buildMinimalValidPayload();
 		payload[`${ENTITY_PREFIX}BadWord`] = [{ Id: 1, Word: 'ignored' }];

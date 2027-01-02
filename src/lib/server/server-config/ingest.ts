@@ -1,7 +1,13 @@
-import { desc, inArray, isNull, sql } from 'drizzle-orm';
+import { desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/client.ts';
 import { serverConfigChange, serverConfigEntity, serverConfigVersion } from '../db/schema.ts';
-import { normalizeConfigPayload, type ChangeCounts, type NormalizedEntity } from './normalize.ts';
+import {
+	canonicalStringify,
+	normalizeConfigPayload,
+	sha256Hex,
+	type ChangeCounts,
+	type NormalizedEntity,
+} from './normalize.ts';
 
 const BATCH_SIZE = 500;
 const INGEST_ADVISORY_LOCK_ID = 739182465;
@@ -105,6 +111,11 @@ export async function ingestServerConfig(opts: IngestServerConfigOptions) {
 		const modifiedOldByComposite = new Map<string, number>();
 		const toCloseEntityIds: number[] = [];
 		const removedEntities: Array<{ id: number; entityType: string; entityKey: string }> = [];
+		const modifiedCandidates: Array<{
+			composite: string;
+			existing: { id: number; entityType: string; entityKey: string; dataHash: string };
+			entity: NormalizedEntity;
+		}> = [];
 
 		for (const entity of normalized.entities) {
 			const composite = `${entity.entityType}\0${entity.entityKey}`;
@@ -116,6 +127,43 @@ export async function ingestServerConfig(opts: IngestServerConfigOptions) {
 			} else {
 				activeMap.delete(composite);
 				if (existing.dataHash !== entity.dataHash) {
+					modifiedCandidates.push({ composite, existing, entity });
+				}
+			}
+		}
+
+		// Verify hash mismatches against recomputed canonical hashes so rows stored under an
+		// older canonicalization scheme self-heal in place instead of creating phantom diffs.
+		const staleHashUpdates: Array<{ id: number; dataHash: string }> = [];
+		if (modifiedCandidates.length > 0) {
+			const candidateIds = modifiedCandidates.map((c) => c.existing.id);
+			const existingDataById = new Map<number, unknown>();
+			for (let i = 0; i < candidateIds.length; i += BATCH_SIZE) {
+				const batch = candidateIds.slice(i, i + BATCH_SIZE);
+				const rows = await tx
+					.select({
+						id: serverConfigEntity.id,
+						data: serverConfigEntity.data,
+					})
+					.from(serverConfigEntity)
+					.where(inArray(serverConfigEntity.id, batch));
+				for (const row of rows) {
+					existingDataById.set(row.id, row.data);
+				}
+			}
+
+			for (const { composite, existing, entity } of modifiedCandidates) {
+				const existingData = existingDataById.get(existing.id);
+				const recomputedHash =
+					existingData !== undefined
+						? sha256Hex(canonicalStringify(existingData))
+						: existing.dataHash;
+
+				if (recomputedHash !== existing.dataHash) {
+					staleHashUpdates.push({ id: existing.id, dataHash: recomputedHash });
+				}
+
+				if (recomputedHash !== entity.dataHash) {
 					toCloseEntityIds.push(existing.id);
 					toInsertEntities.push(entity);
 					modifiedOldByComposite.set(composite, existing.id);
@@ -132,6 +180,42 @@ export async function ingestServerConfig(opts: IngestServerConfigOptions) {
 				entityKey: leftover.entityKey,
 			});
 			ensureSummary(leftover.entityType).removed++;
+		}
+
+		for (const item of staleHashUpdates) {
+			await tx
+				.update(serverConfigEntity)
+				.set({ dataHash: item.dataHash })
+				.where(eq(serverConfigEntity.id, item.id));
+		}
+
+		if (
+			latest &&
+			addedKeys.size === 0 &&
+			modifiedOldByComposite.size === 0 &&
+			removedEntities.length === 0
+		) {
+			const updatedHashes =
+				normalizedRawHash && !latest.rawHashes.includes(normalizedRawHash)
+					? [...latest.rawHashes, normalizedRawHash]
+					: latest.rawHashes;
+			const nextLastSeenAt =
+				targetDate.getTime() > latest.lastSeenAt.getTime() ? targetDate : latest.lastSeenAt;
+
+			await tx
+				.update(serverConfigVersion)
+				.set({
+					contentHash: normalized.contentHash,
+					rawHashes: updatedHashes,
+					lastSeenAt: nextLastSeenAt,
+				})
+				.where(eq(serverConfigVersion.id, latest.id));
+
+			return {
+				status: 'unchanged' as const,
+				versionId: latest.id,
+				entityCounts: normalized.entityCounts,
+			};
 		}
 
 		const [insertedVersion] = await tx

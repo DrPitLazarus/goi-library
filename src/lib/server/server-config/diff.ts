@@ -1,3 +1,5 @@
+import { normalizeCanonicalNumber } from './normalize.ts';
+
 export interface FieldDiff {
 	path: string;
 	oldValue: unknown;
@@ -39,6 +41,9 @@ function detectArrayKeyField(arrA: unknown[], arrB: unknown[]): string | null {
 
 function deepEqual(a: unknown, b: unknown): boolean {
 	if (Object.is(a, b)) return true;
+	if (typeof a === 'number' && typeof b === 'number') {
+		return Object.is(normalizeCanonicalNumber(a), normalizeCanonicalNumber(b));
+	}
 	if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
 		return false;
 	}

@@ -65,7 +65,19 @@ export function getEntityKeyField(entityType: string): string {
 	return ENTITY_KEY_FIELDS[entityType] ?? 'Id';
 }
 
+const CANONICAL_FLOAT_PRECISION = 12;
+
+export function normalizeCanonicalNumber(value: number): number {
+	if (!Number.isFinite(value)) return value;
+	if (value === 0) return 0;
+	if (Number.isInteger(value)) return value;
+	return Number(value.toPrecision(CANONICAL_FLOAT_PRECISION));
+}
+
 export function canonicalStringify(value: unknown): string {
+	if (typeof value === 'number') {
+		return JSON.stringify(normalizeCanonicalNumber(value));
+	}
 	if (value === null || typeof value !== 'object') {
 		return JSON.stringify(value);
 	}
