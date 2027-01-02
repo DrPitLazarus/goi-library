@@ -51,9 +51,11 @@ export const load = (async ({ url }) => {
 					changeType: changeTypeFilter,
 					offset: 0,
 					limit: 50,
-					includeSummary: false,
+					includeSummary: true,
 				})
-			: { diffs: [], totalFilteredCount: 0, totalDiffCount: 0 };
+			: { diffs: [], totalFilteredCount: 0, totalDiffCount: 0, summary: undefined };
+
+	const selectedChangeSummary = pageResult.summary ?? selectedVersion?.changeSummary ?? {};
 
 	const availableEntityTypes = selectedVersion
 		? Object.keys(selectedVersion.entityCounts).sort()
@@ -64,8 +66,10 @@ export const load = (async ({ url }) => {
 		breadcrumbs: [{ name: title, href: url.pathname }],
 		versions,
 		selectedVersion,
+		selectedChangeSummary,
 		prevVersionId,
 		latestVersionId,
+		initialVersionId,
 		isInitialVersion,
 		entityTypeFilter,
 		changeTypeFilter,

@@ -4,9 +4,12 @@
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
+	import * as Pagination from '#lib/components/ui/pagination/index.ts';
 	import * as Select from '#lib/components/ui/select/index.ts';
 	import FieldDiffTable from '#lib/components/FieldDiffTable.svelte';
 	import { formatDate } from '#lib/shared.ts';
+
+	const VERSIONS_PER_PAGE = 10;
 
 	let { data } = $props();
 
@@ -133,10 +136,56 @@
 		}
 	}
 
+	function getVersionPageFromUrl(): number {
+		const totalPages = Math.max(1, Math.ceil(data.versions.length / VERSIONS_PER_PAGE));
+		const raw = page.url.searchParams.get('page');
+		if (raw && /^[1-9]\d*$/.test(raw)) {
+			return Math.min(totalPages, Number(raw));
+		}
+		if (data.selectedVersion) {
+			const idx = data.versions.findIndex((v) => v.id === data.selectedVersion!.id);
+			if (idx >= 0) {
+				return Math.floor(idx / VERSIONS_PER_PAGE) + 1;
+			}
+		}
+		return 1;
+	}
+
+	let versionsPage = $state(getVersionPageFromUrl());
+
+	$effect(() => {
+		versionsPage = getVersionPageFromUrl();
+	});
+
+	function handleVersionsPageChange(nextPage: number) {
+		const totalPages = Math.max(1, Math.ceil(data.versions.length / VERSIONS_PER_PAGE));
+		const clamped = Math.max(1, Math.min(totalPages, nextPage));
+		versionsPage = clamped;
+
+		const params = new URLSearchParams(page.url.search);
+		if (clamped <= 1) {
+			params.delete('page');
+		} else {
+			params.set('page', String(clamped));
+		}
+		const target =
+			params.size > 0 ? `${page.url.pathname}?${params.toString()}` : page.url.pathname;
+		void goto(target, { replace: true, reset: false });
+	}
+
+	let pageStart = $derived((versionsPage - 1) * VERSIONS_PER_PAGE);
+	let pageEnd = $derived(Math.min(data.versions.length, pageStart + VERSIONS_PER_PAGE));
+	let pagedVersions = $derived(data.versions.slice(pageStart, pageEnd));
+
 	function buildInspectUrl(versionId: number): string {
 		const params = new URLSearchParams();
 		if (versionId !== data.latestVersionId) {
 			params.set('v', String(versionId));
+		}
+		const idx = data.versions.findIndex((v) => v.id === versionId);
+		const targetPage = idx >= 0 ? Math.floor(idx / VERSIONS_PER_PAGE) + 1 : 1;
+		if (targetPage > 1) {
+			params.set('page', String(targetPage));
 		}
 		if (data.entityTypeFilter) {
 			params.set('type', data.entityTypeFilter);
@@ -162,14 +211,8 @@
 		void goto(target, { replace: true, reset: false });
 	}
 
-	let selectedEntityCounts = $derived(
-		data.selectedVersion
-			? Object.entries(data.selectedVersion.entityCounts).sort((a, b) => a[0].localeCompare(b[0]))
-			: [],
-	);
-
 	let summaryTotals = $derived.by(() => {
-		const summary = data.selectedVersion?.changeSummary;
+		const summary = data.selectedChangeSummary;
 		if (!summary) return { added: 0, modified: 0, removed: 0 };
 		if (data.entityTypeFilter) {
 			const c = summary[data.entityTypeFilter];
@@ -184,7 +227,7 @@
 	let allChangesCount = $derived(addedCount + modifiedCount + removedCount);
 
 	function getTypeChangeCount(entityType: string): number {
-		const summary = data.selectedVersion?.changeSummary;
+		const summary = data.selectedChangeSummary;
 		if (!summary) return 0;
 		if (entityType === 'ALL') {
 			const totals = sumChanges(summary);
@@ -217,7 +260,12 @@
 	{#if data.versions.length === 0}
 		<p class="text-muted-foreground">No server config versions recorded yet.</p>
 	{:else}
-		<h2>Version History</h2>
+		<div class="flex flex-wrap items-baseline justify-between gap-2">
+			<h2>Version History</h2>
+			<span class="text-sm text-muted-foreground">
+				Showing {pageStart + 1}–{pageEnd} of {data.versions.length.toLocaleString()} versions
+			</span>
+		</div>
 		<div class="overflow-x-auto">
 			<table class="w-full">
 				<thead>
@@ -233,10 +281,11 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.versions as version, i (version.id)}
+					{#each pagedVersions as version, i (version.id)}
+						{@const globalIndex = pageStart + i}
 						{@const totalEntities = sumCounts(version.entityCounts)}
 						{@const totals = sumChanges(version.changeSummary)}
-						{@const prevVersion = data.versions[i + 1]}
+						{@const prevVersion = data.versions[globalIndex + 1]}
 						{@const isSelected = data.selectedVersion?.id === version.id}
 						<tr class={isSelected ? 'bg-muted/40' : ''}>
 							<td class="font-medium whitespace-nowrap">
@@ -255,7 +304,7 @@
 							</td>
 							<td class="text-right">{totalEntities.toLocaleString()}</td>
 							<td class="text-sm whitespace-nowrap">
-								{#if i === data.versions.length - 1}
+								{#if version.id === data.initialVersionId}
 									<span class="text-muted-foreground">Initial</span>
 								{:else}
 									<span class="text-green-600 dark:text-green-400">+{totals.added}</span>
@@ -285,31 +334,49 @@
 			</table>
 		</div>
 
+		{#if data.versions.length > VERSIONS_PER_PAGE}
+			<Pagination.Root
+				count={data.versions.length}
+				perPage={VERSIONS_PER_PAGE}
+				bind:page={versionsPage}
+				onPageChange={handleVersionsPageChange}
+				class="mt-4"
+			>
+				{#snippet children({ pages, currentPage })}
+					<Pagination.Content>
+						<Pagination.Item>
+							<Pagination.PrevButton />
+						</Pagination.Item>
+						{#each pages as p (p.key)}
+							{#if p.type === 'ellipsis'}
+								<Pagination.Item>
+									<Pagination.Ellipsis />
+								</Pagination.Item>
+							{:else}
+								<Pagination.Item>
+									<Pagination.Link page={p} isActive={currentPage === p.value}>
+										{p.value}
+									</Pagination.Link>
+								</Pagination.Item>
+							{/if}
+						{/each}
+						<Pagination.Item>
+							<Pagination.NextButton />
+						</Pagination.Item>
+					</Pagination.Content>
+				{/snippet}
+			</Pagination.Root>
+		{/if}
+
 		{#if data.selectedVersion}
 			<h2 class="mt-8">
-				Version v{data.selectedVersion.id} Details
+				Changelog for v{data.selectedVersion.id}
 				{#if data.selectedVersion.label}
 					<span class="text-base font-normal text-muted-foreground">
 						— {data.selectedVersion.label}
 					</span>
 				{/if}
 			</h2>
-
-			<div class="my-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-				{#each selectedEntityCounts as [entityType, count]}
-					<a
-						href={buildExplorerUrl(entityType, null, data.selectedVersion.id)}
-						class="block no-underline"
-					>
-						<Card.Root class="p-3 transition-colors hover:bg-muted/50">
-							<div class="truncate text-xs text-muted-foreground">{entityType}</div>
-							<div class="text-lg font-semibold">{count.toLocaleString()}</div>
-						</Card.Root>
-					</a>
-				{/each}
-			</div>
-
-			<h3 class="mt-6">Changelog for v{data.selectedVersion.id}</h3>
 
 			{#if data.isInitialVersion}
 				<p class="text-sm text-muted-foreground">
