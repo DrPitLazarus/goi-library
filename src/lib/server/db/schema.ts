@@ -448,6 +448,7 @@ export const serverConfigVersion = pgTable(
 		rawHashes: jsonb().$type<string[]>().default([]).notNull(),
 		dataSetId: varchar({ length: 128 }),
 		label: text(),
+		isHidden: boolean().default(false).notNull(),
 		firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 		lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 		submitterId: integer(),

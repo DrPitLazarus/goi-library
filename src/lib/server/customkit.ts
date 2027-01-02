@@ -1,6 +1,5 @@
 import { dev } from '$app/env';
 import {
-	CUSTOMKIT_ADMIN_SECRET,
 	CUSTOMKIT_ALLOW_ASSETBUNDLE,
 	CUSTOMKIT_MAX_TOTAL_BYTES,
 	CUSTOMKIT_MAX_UPLOAD_BYTES,
@@ -10,6 +9,13 @@ import {
 	CUSTOMKIT_UPLOAD_LIMIT,
 	STEAM_API_KEY,
 } from '$app/env/private';
+export {
+	createAdminSessionToken,
+	getAdminSecret,
+	isAuthorizedAdmin,
+	verifyAdminSecret,
+	verifyAdminSessionToken,
+} from '#lib/server/admin-auth.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
 	customkitBannedSteam,
@@ -447,40 +453,6 @@ export async function verifyClientAuthAndOwnership(
 	}
 
 	return { ok: true, steamId, authTokenHash };
-}
-
-export function getAdminSecret(): string {
-	return (CUSTOMKIT_ADMIN_SECRET ?? process.env.CUSTOMKIT_ADMIN_SECRET)?.trim() ?? '';
-}
-
-export function verifyAdminSecret(provided: string | null | undefined): boolean {
-	const secret = getAdminSecret();
-	if (!secret || !provided) return false;
-	const providedBuf = Buffer.from(provided.trim(), 'utf8');
-	const secretBuf = Buffer.from(secret, 'utf8');
-	if (providedBuf.length !== secretBuf.length) return false;
-	return crypto.timingSafeEqual(providedBuf, secretBuf);
-}
-
-export function createAdminSessionToken(): string | null {
-	const secret = getAdminSecret();
-	if (!secret) return null;
-	return crypto.createHmac('sha256', secret).update('customkit-admin-session-v1').digest('hex');
-}
-
-export function verifyAdminSessionToken(token: string | null | undefined): boolean {
-	const expected = createAdminSessionToken();
-	if (!expected || !token) return false;
-	const a = Buffer.from(token.trim(), 'utf8');
-	const b = Buffer.from(expected, 'utf8');
-	if (a.length !== b.length) return false;
-	return crypto.timingSafeEqual(a, b);
-}
-
-export function isAuthorizedAdmin(request: Request): boolean {
-	const auth = request.headers.get('authorization')?.trim() ?? '';
-	if (!auth.startsWith('Bearer ')) return false;
-	return verifyAdminSecret(auth.slice(7));
 }
 
 export async function getTotalTrackedStorageBytes(): Promise<number> {

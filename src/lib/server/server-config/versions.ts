@@ -1,24 +1,60 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, desc, eq, gte, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/client.ts';
 import { serverConfigChange, serverConfigEntity, serverConfigVersion } from '../db/schema.ts';
 
-export async function listServerConfigVersions() {
-	return await db
+export async function listServerConfigVersions(options?: { includeHidden?: boolean }) {
+	const includeHidden = options?.includeHidden ?? false;
+	const baseQuery = db
 		.select({
 			id: serverConfigVersion.id,
 			contentHash: serverConfigVersion.contentHash,
+			rawHashes: serverConfigVersion.rawHashes,
 			dataSetId: serverConfigVersion.dataSetId,
 			label: serverConfigVersion.label,
+			isHidden: serverConfigVersion.isHidden,
 			firstSeenAt: serverConfigVersion.firstSeenAt,
 			lastSeenAt: serverConfigVersion.lastSeenAt,
 			submitterId: serverConfigVersion.submitterId,
 			entityCounts: serverConfigVersion.entityCounts,
 			changeSummary: serverConfigVersion.changeSummary,
 		})
-		.from(serverConfigVersion)
-		.orderBy(desc(serverConfigVersion.id));
+		.from(serverConfigVersion);
+
+	return await (includeHidden
+		? baseQuery.orderBy(desc(serverConfigVersion.id))
+		: baseQuery
+				.where(eq(serverConfigVersion.isHidden, false))
+				.orderBy(desc(serverConfigVersion.id)));
+}
+
+export async function updateServerConfigVersionMetadata(
+	versionId: number,
+	updates: { label: string | null; dataSetId: string | null },
+): Promise<boolean> {
+	const updated = await db
+		.update(serverConfigVersion)
+		.set({
+			label: updates.label,
+			dataSetId: updates.dataSetId,
+		})
+		.where(eq(serverConfigVersion.id, versionId))
+		.returning({ id: serverConfigVersion.id });
+	return updated.length > 0;
+}
+
+export async function setServerConfigVersionsHidden(
+	versionIds: number[],
+	isHidden: boolean,
+): Promise<number> {
+	if (versionIds.length === 0) return 0;
+	const updated = await db
+		.update(serverConfigVersion)
+		.set({ isHidden })
+		.where(inArray(serverConfigVersion.id, versionIds))
+		.returning({ id: serverConfigVersion.id });
+	return updated.length;
 }
 
 export interface ServerConfigVersionSummary {
@@ -29,8 +65,11 @@ export interface ServerConfigVersionSummary {
 	lastSeenAt: Date;
 }
 
-export async function getServerConfigVersionsSummary(): Promise<ServerConfigVersionSummary[]> {
-	return await db
+export async function getServerConfigVersionsSummary(options?: {
+	includeHidden?: boolean;
+}): Promise<ServerConfigVersionSummary[]> {
+	const includeHidden = options?.includeHidden ?? false;
+	const baseQuery = db
 		.select({
 			id: serverConfigVersion.id,
 			label: serverConfigVersion.label,
@@ -38,8 +77,13 @@ export async function getServerConfigVersionsSummary(): Promise<ServerConfigVers
 			firstSeenAt: serverConfigVersion.firstSeenAt,
 			lastSeenAt: serverConfigVersion.lastSeenAt,
 		})
-		.from(serverConfigVersion)
-		.orderBy(desc(serverConfigVersion.id));
+		.from(serverConfigVersion);
+
+	return await (includeHidden
+		? baseQuery.orderBy(desc(serverConfigVersion.id))
+		: baseQuery
+				.where(eq(serverConfigVersion.isHidden, false))
+				.orderBy(desc(serverConfigVersion.id)));
 }
 
 export async function resolveServerConfigVersion(url: URL) {

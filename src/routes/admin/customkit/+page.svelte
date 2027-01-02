@@ -62,9 +62,12 @@
 			</p>
 		</div>
 		{#if data.authenticated}
-			<form method="POST" action="?/logout" use:enhance>
-				<Button type="submit" variant="outline" size="sm">Sign Out</Button>
-			</form>
+			<div class="flex flex-wrap items-center gap-2">
+				<Button href="/admin/server-config" variant="outline" size="sm">Server Config Admin</Button>
+				<form method="POST" action="?/logout" use:enhance>
+					<Button type="submit" variant="outline" size="sm">Sign Out</Button>
+				</form>
+			</div>
 		{/if}
 	</div>
 

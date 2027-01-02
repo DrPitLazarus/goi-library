@@ -64,6 +64,13 @@
       "when": 1798345001170,
       "tag": "0008_nebulous_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798868286117,
+      "tag": "0009_omniscient_barracuda",
+      "breakpoints": true
     }
   ]
 }

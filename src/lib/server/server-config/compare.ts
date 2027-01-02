@@ -523,26 +523,44 @@ export async function getEntityDetailWithHistory(
 	activeRevision: EntityRevisionItem | null;
 	revisions: EntityRevisionItem[];
 }> {
-	const rows = await db
-		.select({
-			id: serverConfigEntity.id,
-			validFromVersion: serverConfigEntity.validFromVersion,
-			validToVersion: serverConfigEntity.validToVersion,
-			data: serverConfigEntity.data,
-			dataHash: serverConfigEntity.dataHash,
-		})
-		.from(serverConfigEntity)
-		.where(
-			and(
-				eq(serverConfigEntity.entityType, entityType),
-				eq(serverConfigEntity.entityKey, entityKey),
-			),
-		)
-		.orderBy(asc(serverConfigEntity.validFromVersion));
+	const [rows, visibleVersionRows] = await Promise.all([
+		db
+			.select({
+				id: serverConfigEntity.id,
+				validFromVersion: serverConfigEntity.validFromVersion,
+				validToVersion: serverConfigEntity.validToVersion,
+				data: serverConfigEntity.data,
+				dataHash: serverConfigEntity.dataHash,
+			})
+			.from(serverConfigEntity)
+			.where(
+				and(
+					eq(serverConfigEntity.entityType, entityType),
+					eq(serverConfigEntity.entityKey, entityKey),
+				),
+			)
+			.orderBy(asc(serverConfigEntity.validFromVersion)),
+		db
+			.select({ id: serverConfigVersion.id })
+			.from(serverConfigVersion)
+			.where(eq(serverConfigVersion.isHidden, false)),
+	]);
 
-	const chronological: EntityRevisionItem[] = rows.map((row, idx) => {
+	const visibleVersionIds = visibleVersionRows.map((v) => v.id);
+	const visibleRows =
+		visibleVersionIds.length > 0
+			? rows.filter((row) =>
+					visibleVersionIds.some(
+						(vId) =>
+							row.validFromVersion <= vId &&
+							(row.validToVersion === null || row.validToVersion >= vId),
+					),
+				)
+			: rows;
+
+	const chronological: EntityRevisionItem[] = visibleRows.map((row, idx) => {
 		const data = row.data as Record<string, unknown>;
-		const prevData = idx > 0 ? (rows[idx - 1].data as Record<string, unknown>) : null;
+		const prevData = idx > 0 ? (visibleRows[idx - 1].data as Record<string, unknown>) : null;
 		return {
 			id: row.id,
 			validFromVersion: row.validFromVersion,

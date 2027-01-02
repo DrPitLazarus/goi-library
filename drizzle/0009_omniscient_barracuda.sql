@@ -1,0 +1,1 @@
+ALTER TABLE "server_config_version" ADD COLUMN "is_hidden" boolean DEFAULT false NOT NULL;

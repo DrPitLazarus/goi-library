@@ -1,10 +1,15 @@
-import { dev } from '$app/env';
+import {
+	clearAdminSessionCookie,
+	createAdminSessionToken,
+	getAdminSecret,
+	hasAdminSession,
+	setAdminSessionCookie,
+	verifyAdminSecret,
+} from '#lib/server/admin-auth.ts';
 import {
 	cleanupOrphanedModels,
 	clearRateLimits,
-	createAdminSessionToken,
 	deleteModelFileSafe,
-	getAdminSecret,
 	getMaxTotalStorageBytes,
 	getMaxUploadBytes,
 	getStorageDir,
@@ -13,8 +18,6 @@ import {
 	isTrustedCustomKitUser,
 	isValidSha256,
 	modelFileExists,
-	verifyAdminSecret,
-	verifyAdminSessionToken,
 } from '#lib/server/customkit.ts';
 import { db } from '#lib/server/db/index.ts';
 import {
@@ -27,12 +30,9 @@ import { fail } from '@sveltejs/kit';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 
-const ADMIN_COOKIE_NAME = 'customkit_admin_session';
-
 export const load: PageServerLoad = async ({ cookies }) => {
 	const adminConfigured = getAdminSecret().length > 0;
-	const sessionCookie = cookies.get(ADMIN_COOKIE_NAME);
-	const authenticated = adminConfigured && verifyAdminSessionToken(sessionCookie);
+	const authenticated = adminConfigured && hasAdminSession(cookies);
 
 	const baseData = {
 		title: 'CustomKit Admin',
@@ -160,14 +160,14 @@ export const load: PageServerLoad = async ({ cookies }) => {
 };
 
 function requireSession(cookies: Parameters<PageServerLoad>[0]['cookies']): boolean {
-	return verifyAdminSessionToken(cookies.get(ADMIN_COOKIE_NAME));
+	return hasAdminSession(cookies);
 }
 
 export const actions: Actions = {
 	login: async ({ request, cookies }) => {
 		if (!getAdminSecret()) {
 			return fail(500, {
-				error: 'CUSTOMKIT_ADMIN_SECRET is not configured in server environment.',
+				error: 'ADMIN_SECRET / CUSTOMKIT_ADMIN_SECRET is not configured in server environment.',
 			});
 		}
 		const formData = await request.formData();
@@ -179,18 +179,12 @@ export const actions: Actions = {
 		if (!token) {
 			return fail(500, { error: 'Failed to create session token.' });
 		}
-		cookies.set(ADMIN_COOKIE_NAME, token, {
-			path: '/admin/customkit',
-			httpOnly: true,
-			sameSite: 'lax',
-			secure: !dev,
-			maxAge: 60 * 60 * 24 * 7,
-		});
+		setAdminSessionCookie(cookies, token);
 		return { message: 'Signed in.' };
 	},
 
 	logout: async ({ cookies }) => {
-		cookies.delete(ADMIN_COOKIE_NAME, { path: '/admin/customkit' });
+		clearAdminSessionCookie(cookies);
 		return { message: 'Signed out.' };
 	},
 
