@@ -1,0 +1,1 @@
+import"../chunks/DTNjHwhF.js";import{t as e}from"../chunks/B8_-fe_l.js";function t(t,n){e(t,{get data(){return n.data}})}export{t as component};

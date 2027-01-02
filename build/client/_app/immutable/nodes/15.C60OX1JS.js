@@ -1,0 +1,85 @@
+import{a as e,c as t,d as n,f as r,i,l as a,n as o,o as s,p as c,r as l,s as u,t as d,u as f}from"../chunks/C5N0SepD.js";import{n as p}from"../chunks/CNZg-dng.js";import{At as m,Ct as h,F as g,J as _,K as v,L as y,St as b,Y as x,Z as S,b as C,d as w,i as T,j as E,kt as D,o as ee,ot as te,p as O,q as k,x as A}from"../chunks/DTNjHwhF.js";import"../chunks/BZpQVWNu.js";import"../chunks/Bbt-oKmn.js";import{t as j}from"../chunks/C2Srz1Ga.js";import{t as M}from"../chunks/B0F-5cBv.js";var N=new URL(`../assets/evadnes-ship-reports.BWocblx3.webp`,import.meta.url).href,P=class{name;difficulty;description;longitudinalSpeed;longitudinalAccel;turnSpeed;turnAccel;mass;verticalSpeed;verticalAccel;ratingSpeed;ratingManeuverability;ratingDurability;ratingArmor;ratingFirepower;constructor(e){this.name=e.name,this.difficulty=e.difficulty,this.description=e.description,this.longitudinalSpeed=e.longitudinalSpeed,this.longitudinalAccel=e.longitudinalAccel,this.turnSpeed=e.turnSpeed,this.turnAccel=e.turnAccel,this.mass=e.mass,this.verticalSpeed=e.verticalSpeed,this.verticalAccel=e.verticalAccel,this.ratingSpeed=e.ratingSpeed,this.ratingManeuverability=e.ratingManeuverability,this.ratingDurability=e.ratingDurability,this.ratingArmor=e.ratingArmor,this.ratingFirepower=e.ratingFirepower}},F=[new P({name:`Goldfish`,difficulty:`Hard`,description:`The Goldfish is one of the earliest airships still in production and 
+    use today. First manufactured in the independent midland territories before their 
+    collapse, it is often seen as the basis for other ship designs. With a powerful 
+    fore-mounted weapon and multiple side weapon slots, it requires some skill and 
+    maneuvering to utilize the full potential of this ship. Best used as a flanking 
+    and ambush ship. Weaker builds include Flak and Minotaur as front guns. Stronger 
+    builds are Hwacha and Carronade.`,longitudinalSpeed:42,longitudinalAccel:3.6,turnSpeed:14,turnAccel:13,mass:150,verticalSpeed:17,verticalAccel:3.25,ratingSpeed:42,ratingManeuverability:.23,ratingDurability:900,ratingArmor:431,ratingFirepower:4.25}),new P({name:`Junker`,difficulty:`Easy`,description:`From an Arashi blueprint for building an airworthy ship with a 
+    minimum of materials, this spare, skeletal ship has found favor with mercenaries 
+    and freelancers who make their living from salvage, trade, and other odd jobs. 
+    Though its improvised scrap-metal construction is not the sturdiest, the Junker is 
+    very well armed and relies on its weapon-studded gun deck and nimble ship turning 
+    to help ward off trouble. While the Junker has a thin hull profile, its main 
+    weakness is its large balloon, which is a prime target for Flechette and fire attacks.`,longitudinalSpeed:30,longitudinalAccel:6,turnSpeed:16.01,turnAccel:15.24,mass:140,verticalSpeed:14,verticalAccel:5.5,ratingSpeed:30,ratingManeuverability:.27,ratingDurability:500,ratingArmor:731,ratingFirepower:5}),new P({name:`Squid`,difficulty:`Hard`,description:`A catamaran originally of Chaladonian design, the delicate Squid cuts 
+    a distinctive figure with its split deck, off-center helm, and tripartite hull. 
+    Prized for its speed and maneuverability, the Squid is popular as an assault and 
+    raiding vessel. In battle, the nimble Squid can gain a positional advantage and 
+    protect its unarmed port-side flank by outmaneuvering heavier, slower ships.`,longitudinalSpeed:47,longitudinalAccel:9.2,turnSpeed:25,turnAccel:23,mass:95,verticalSpeed:17,verticalAccel:4,ratingSpeed:47,ratingManeuverability:.4,ratingDurability:450,ratingArmor:313,ratingFirepower:3}),new P({name:`Galleon`,difficulty:`Intermediate`,description:`A sturdily-built warship with an imposing vertical silhouette, the 
+    Galleon was introduced by Yesha shipbuilders as a sentinel to patrol the borders of 
+    the Empire and keep the peace. With its isolated aftcastle helm and multiple lower 
+    decks, the Galleon requires a large, coordinated crew to operate. Though the 
+    weighty, bulky hull limits its mobility, the Galleon asserts its authority with 
+    powerful arrays of medium weapons that spell doom for opponents caught in range 
+    of its deadly broadsides.`,longitudinalSpeed:36,longitudinalAccel:3.2,turnSpeed:8.01,turnAccel:6.01,mass:320,verticalSpeed:17,verticalAccel:2.5,ratingSpeed:36,ratingManeuverability:.1,ratingDurability:1750,ratingArmor:820,ratingFirepower:7}),new P({name:`Spire`,difficulty:`Easy`,description:`The towering Spire is a sentry ship originally built to guard the 
+    mountain passes of the Fjordlanders. The earliest models were nearly stationary, 
+    with weak thruster engines and a weapon pointed in every cardinal direction to cover 
+    all approaches. When decommissioned Spires were later modified for use in battle 
+    fleets, the rear gun was moved to concentrate fire forward. While their forward 
+    speed is limited, they can rotate easily around their center to bring their guns 
+    to bear and protect their exposed stern.`,longitudinalSpeed:28,longitudinalAccel:4.5,turnSpeed:20.01,turnAccel:15,mass:210,verticalSpeed:17,verticalAccel:3.75,ratingSpeed:28,ratingManeuverability:.26,ratingDurability:1200,ratingArmor:400,ratingFirepower:4.25}),new P({name:`Pyramidion`,difficulty:`Easy`,description:`The Pyramidion is a modified version of a Yesha warship used in the 
+    vanguard of an offensive fleet formation, often backed by a line of smaller striker 
+    craft. With its narrow head-on profile and armor-plated balloon, it is a front-line 
+    charger of the first order, able to soften a target with concentrated fire from its 
+    twin forward guns before ramming for the kill with its reinforced beak. Despite its 
+    wide turn radius, it is prized for its overall durability and ability to concentrate fire.`,longitudinalSpeed:34,longitudinalAccel:3.5,turnSpeed:11,turnAccel:8,mass:200,verticalSpeed:17.76,verticalAccel:3,ratingSpeed:34,ratingManeuverability:.14,ratingDurability:700,ratingArmor:650,ratingFirepower:4}),new P({name:`Mobula`,difficulty:`Hard`,description:`Legend has it that the first Mobula was constructed by Vastness 
+    shipwrights for a princess or wealthy merchant who demanded a pleasure barge from 
+    which she might enjoy an unobstructed view of the night sky, though most assume 
+    that is just a sales pitch. Aside from legends, they are one of the first ships 
+    mass produced in Mercantile Guild lands, often used as sentinels and city guards 
+    due to their slow speed and plentiful guns. The subducted balloon and broad, 
+    exposed weather deck of the Mobula lend it an unmistakable silhouette quite unlike 
+    that of typical suspended-gondola designs. With its low profile and fore-mounted 
+    weapons, the Mobula is adept at coasting at high altitudes and attacking from above 
+    or long range. It is relatively weak in close combat vs faster ships.`,longitudinalSpeed:32,longitudinalAccel:4.5,turnSpeed:14,turnAccel:5,mass:175,verticalSpeed:17,verticalAccel:7.5,ratingSpeed:32,ratingManeuverability:.09,ratingDurability:750,ratingArmor:600,ratingFirepower:5}),new P({name:`Magnate`,difficulty:`Easy`,description:`Drawing inspiration from the much older Goldfish hull design, the 
+    grandiose Magnate is often the crown of a privateer's collection. The Mercantile 
+    Guild's signature clusters of round balloons, based on earlier Baronite design and 
+    later sold to Yesha, adorn the ship like a crown. With ample guns and gilding, it 
+    shines in the sky under the watch of a skilled crew. However, its large size and 
+    somewhat complex deck layout also make it a difficult ship for new crew, and a 
+    prime target in the sky.`,longitudinalSpeed:34,longitudinalAccel:4,turnSpeed:15.07,turnAccel:4.04,mass:200,verticalSpeed:16.01,verticalAccel:3,ratingSpeed:34,ratingManeuverability:.07,ratingDurability:850,ratingArmor:620,ratingFirepower:6.5}),new P({name:`Crusader`,difficulty:`Intermediate`,description:`The venerable Crusader harkens to an older age, exemplifying the 
+    Creed of the Fjord Baronies. Primarily designed to replace the even older Spire in 
+    guarding against Anglean raids, the stable, vertical design has been abandoned in 
+    favor of a long, nimble gun ship. The stately armor is more show than function, 
+    relying on overwhelming firepower and ambush rather than survivability. Like the 
+    Anglean ships, Baronite design is rumored to come from a source other than the 
+    legendary Icarus war.`,longitudinalSpeed:30,longitudinalAccel:3.75,turnSpeed:13.15,turnAccel:9.3,mass:180,verticalSpeed:16,verticalAccel:2.5,ratingSpeed:30,ratingManeuverability:.16,ratingDurability:650,ratingArmor:650,ratingFirepower:6.5}),new P({name:`Judgement`,difficulty:`Easy`,description:`While earlier ship designs had been purchased and adapted from the 
+    Mercantile Guild, the Judgement pays homage only to its own masters. Utilizing 
+    advanced Yeshan metalworking and newly designed balloons, it has been crafted from 
+    bow to stern to cut an imposing figure across the horizon. Ships must be wary of 
+    being caught in its massive frontal barrage. To the woe of a lone privateer, the 
+    Judgement was intended to fly in tight formation. As such, little thought has been 
+    given to its exposed flanks.`,longitudinalSpeed:28,longitudinalAccel:3.31,turnSpeed:16.06,turnAccel:5.01,mass:290,verticalSpeed:17.01,verticalAccel:3.31,ratingSpeed:28,ratingManeuverability:.09,ratingDurability:1200,ratingArmor:650,ratingFirepower:5.5}),new P({name:`Corsair`,difficulty:`Easy`,description:`The Angleans hold their secrets in the icy vault of the north. Little 
+    is known about their ships, other than they started appearing in the skies at the 
+    same time as the Baronies and sparked an arms race between the two factions. The 
+    Corsair is the latest entry, presenting massive armor, plentiful guns, and no 
+    quarter given. Literally meaning 'pirate', this ship is granted to aspiring 
+    priveteers raiding for the Republic. With multiple decks and limited visibility, 
+    the Corsair can be difficult to crew and pilot.`,longitudinalSpeed:35,longitudinalAccel:5,turnSpeed:12,turnAccel:8,mass:250,verticalSpeed:15,verticalAccel:4,ratingSpeed:35,ratingManeuverability:.14,ratingDurability:1200,ratingArmor:650,ratingFirepower:6.75}),new P({name:`Shrike`,difficulty:`Hard`,description:`Lacking the industry of the other factions, Chaladon ships focus on 
+    light weight, maneuverability, and a unique flair. Though originally based on 
+    Baronite design, the intensive study of lift gas has greatly advanced their ship 
+    technology. The Shrike is the pinnacle of these innovations, with a sleek balloon 
+    and lightweight frame supporting a pair of heavy guns and engines that almost 
+    outweigh the ship itself. Onboard lift gas processing creates an eerie mist about 
+    the ship, resulting in either fear or rude jokes.`,longitudinalSpeed:38.01,longitudinalAccel:8,turnSpeed:13.01,turnAccel:9,mass:82.5,verticalSpeed:17,verticalAccel:2.5,ratingSpeed:38.01,ratingManeuverability:.16,ratingDurability:650,ratingArmor:425,ratingFirepower:4.5}),new P({name:`Stormbreaker`,difficulty:`Hard`,description:`Storms break quickly in the desert, swiftly causing destruction and 
+    then fading away. This is also the way of the Arashi Stormbreakers. They are 
+    quickly constructed with whatever is at hand, without much thought given to safety. 
+    Some flights are as short-lived as the desert storms that give them their namesake. 
+    Despite their haphazard fragility, they are a well-armed raider powered by engines 
+    salvaged from larger ships. This gives them the unique ability to rapidly change 
+    direction in combat.`,longitudinalSpeed:32,longitudinalAccel:9.5,turnSpeed:15.9,turnAccel:6.43,mass:95,verticalSpeed:16,verticalAccel:3,ratingSpeed:32,ratingManeuverability:.11,ratingDurability:400,ratingArmor:420,ratingFirepower:4.25})],ne=y(`<h2> </h2> <article><img class="ship svelte-jsm5nl" height="512" width="512"/> <p> </p> <p> </p> <table class="svelte-jsm5nl"><thead><tr><th class="svelte-jsm5nl">Longitudinal Speed</th><td> </td></tr></thead><tbody><tr><th class="svelte-jsm5nl">Longitudinal Accel.</th><td> <sup>2</sup></td></tr><tr><th class="svelte-jsm5nl">Turn Speed</th><td> </td></tr><tr><th class="svelte-jsm5nl">Turn Accel.</th><td> <sup>2</sup></td></tr><tr><th class="svelte-jsm5nl">Mass</th><td> </td></tr><tr><th class="svelte-jsm5nl">Vertical Speed</th><td> </td></tr><tr><th class="svelte-jsm5nl">Vertical Accel.</th><td> <sup>2</sup></td></tr></tbody></table> <table class="svelte-jsm5nl"><tbody><tr><th class="svelte-jsm5nl">Speed</th><td><progress max="47"></progress> </td></tr><tr><th class="svelte-jsm5nl">Maneuverability</th><td><progress max="0.4"></progress> </td></tr><tr><th class="svelte-jsm5nl">Durability</th><td><progress max="1750"></progress> </td></tr><tr><th class="svelte-jsm5nl">Armor</th><td><progress max="820"></progress> </td></tr><tr><th class="svelte-jsm5nl">Firepower</th><td><progress max="7"></progress> </td></tr></tbody></table></article>`,1),I=y(`<h1> </h1> <!> <details class="dashed"><summary>Data Source and Editor Notes</summary> <div><p>Date Accessed: 2023-11-23<br/> Obtained from the game via screenshots. Text copied with Windows' Snipping Tool OCR feature.</p></div></details> <h2 id="description">Description</h2> <article><img alt="Red book cover with white rectangle reads 'Evadne's Ship Reports - A Guide to the Sky's Airships'." height="683px" width="1024px" class="svelte-jsm5nl"/> <h3>A GUIDE TO THE SKY'S AIRSHIPS</h3> <p>The contents of this book match the cover; Simple, neat, and orderly. Ship diagrams play
+		counterpoint to rows of numbers or diagrams describing various aspects of each ship. The
+		evenness of the text indicates that it is the result of machine printed typesetting rather than
+		handwritten. The preface is short and concise.</p> <em><p>Contained within these pages you will find a report on each of the ships I have recently
+			studied. The information will be of value to anyone needing to purchase a ship, or repair a
+			currently owned ship. If any errors are discovered in my calculations or measurements, do not
+			hesitate to contact me at my press and shipyard in Anvala.</p> <p>Fair weather and safe travels, friend.</p> <p>-Evadne</p></em></article> <!>`,1);function L(y,P){h(P,!1);let L=Object.assign({"/src/lib/assets/ships/corsair.webp":c,"/src/lib/assets/ships/crusader.webp":r,"/src/lib/assets/ships/galleon.webp":n,"/src/lib/assets/ships/goldfish.webp":f,"/src/lib/assets/ships/judgement.webp":a,"/src/lib/assets/ships/junker.webp":t,"/src/lib/assets/ships/magnate.webp":u,"/src/lib/assets/ships/mobula.webp":s,"/src/lib/assets/ships/pyramidion.webp":e,"/src/lib/assets/ships/shrike.webp":i,"/src/lib/assets/ships/spire.webp":l,"/src/lib/assets/ships/squid.webp":o,"/src/lib/assets/ships/stormbreaker.webp":d}),R=[{name:`Description`,link:`#description`,children:[]},...F.map(e=>({name:e.name,link:`#${j(e.name)}`}))];var z={toc:R};T();var B=I(),V=k(B),H=_(V,!0),U=x(V,2);M(U,{get toc(){return R}});var W=x(U,6),G=v(W);D(6),m(W);var K=x(W,2);return C(K,1,()=>F,A,(e,t)=>{var n=ne(),r=k(n),i=_(r,!0),a=x(r,2),o=v(a),s=x(o,2),c=_(s),l=x(s,2),u=_(l,!0),d=x(l,2),f=v(d),p=v(f),h=x(v(p)),y=_(h);m(p),m(f);var b=x(f),C=v(b),T=x(v(C)),ee=v(T);D(),m(T),m(C);var A=x(C),M=x(v(A)),N=_(M);m(A);var P=x(A),F=x(v(P)),I=v(F);D(),m(F),m(P);var R=x(P),z=x(v(R)),B=_(z);m(R);var V=x(R),H=x(v(V)),U=_(H);m(V);var W=x(V),G=x(v(W)),K=v(G);D(),m(G),m(W),m(b),m(d);var q=x(d,2),J=v(q),Y=v(J),X=x(v(Y)),re=v(X),ie=x(re);m(X),m(Y);var Z=x(Y),ae=x(v(Z)),oe=v(ae),se=x(oe);m(ae),m(Z);var Q=x(Z),ce=x(v(Q)),le=v(ce),ue=x(le);m(ce),m(Q);var $=x(Q),de=x(v($)),et=v(de),tt=x(et);m(de),m($);var nt=x($),rt=x(v(nt)),it=v(rt),at=x(it);m(rt),m(nt),m(J),m(q),m(a),te((e,n)=>{w(r,`id`,e),E(i,S(t).name),w(o,`src`,n),w(o,`alt`,`The airship ${S(t).name}.`),E(c,`Difficulty: ${S(t).difficulty??``}`),E(u,S(t).description),E(y,`${S(t).longitudinalSpeed??``} m/s`),E(ee,`${S(t).longitudinalAccel??``} m/s`),E(N,`${S(t).turnSpeed??``} deg/s`),E(I,`${S(t).turnAccel??``} deg/s`),E(B,`${S(t).mass??``} tonnes`),E(U,`${S(t).verticalSpeed??``} m/s`),E(K,`${S(t).verticalAccel??``} m/s`),O(re,S(t).ratingSpeed),E(ie,` ${S(t).ratingSpeed??``}`),O(oe,S(t).ratingManeuverability),E(se,` ${S(t).ratingManeuverability??``}`),O(le,S(t).ratingDurability),E(ue,` ${S(t).ratingDurability??``}`),O(et,S(t).ratingArmor),E(tt,` ${S(t).ratingArmor??``}`),O(it,S(t).ratingFirepower),E(at,` ${S(t).ratingFirepower??``}`)},[()=>j(S(t).name),()=>function(e){return L[`/src/lib/assets/ships/${e}.webp`].default}(S(t).name.toLowerCase())]),g(e,n)}),te(()=>{E(H,p.data.title),w(G,`src`,N)}),g(y,B),ee(P,`toc`,R),b(z)}export{L as component};

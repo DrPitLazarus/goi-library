@@ -1,0 +1,1 @@
+export{t as component}from"../chunks/B8_-fe_l.js";
